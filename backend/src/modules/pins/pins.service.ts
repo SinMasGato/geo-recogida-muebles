@@ -240,6 +240,9 @@ export const pinsService = {
       );
     }
 
+    // La fila ya está borrada: retiramos también su imagen para no dejarla pública.
+    await mediaService.deletePhoto(deleted.photoUrl);
+
     await auditRepository.log({
       actorId: user.id,
       action: 'PIN_DELETED',
