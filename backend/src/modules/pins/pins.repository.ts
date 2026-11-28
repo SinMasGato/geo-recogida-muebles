@@ -419,15 +419,25 @@ export const pinsRepository = {
     return res.rows[0] || null;
   },
 
-  async deletePin(pinId: string, userId: string, isAdmin: boolean): Promise<boolean> {
-    const res = await query(
+  async deletePin(
+    pinId: string,
+    userId: string,
+    isAdmin: boolean
+  ): Promise<{ photoUrl: string | null } | undefined> {
+    // RETURNING photo_url: el servicio la necesita para borrar el archivo después.
+    // DELETE ... RETURNING es atómico, así que no hay ventana de carrera con otra petición.
+    const res = await query<{ photo_url: string | null }>(
       `DELETE FROM pins
        WHERE id = $1
-         AND ($2::boolean = TRUE OR (created_by = $3 AND status = 'disponible'))`,
+         AND ($2::boolean = TRUE OR (created_by = $3 AND status = 'disponible'))
+       RETURNING photo_url`,
       [pinId, isAdmin, userId]
     );
-    return (res.rowCount ?? 0) > 0;
-  },async releaseExpiredReservations(): Promise<PinSummaryRow[]> {
+    const row = res.rows[0];
+    return row ? { photoUrl: row.photo_url } : undefined;
+  },
+
+  async releaseExpiredReservations(): Promise<PinSummaryRow[]> {
     const res = await query<PinSummaryRow>(
       `UPDATE pins
        SET status = 'disponible',
@@ -455,8 +465,8 @@ export const pinsRepository = {
     return res.rows;
   },
 
-  async expireOverduePins(): Promise<string[]> {
-    const res = await query<{ id: string }>(
+  async expireOverduePins(): Promise<Array<{ id: string; photo_url: string | null }>> {
+    const res = await query<{ id: string; photo_url: string | null }>(
       `UPDATE pins
        SET status = 'expirado',
            reserved_by = NULL,
@@ -464,8 +474,8 @@ export const pinsRepository = {
            reservation_expires_at = NULL
        WHERE status IN ('disponible', 'reservado')
          AND expires_at <= NOW()
-       RETURNING id`
+       RETURNING id, photo_url`
     );
-    return res.rows.map((r) => r.id);
+    return res.rows;
   },
 };

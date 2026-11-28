@@ -124,8 +124,12 @@ class MediaService {
       throw new AppError('El Content-Type no coincide con el firmado', 400);
     }
 
-    if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) {
-      throw new AppError('Tamaño de imagen inválido (máximo 5 MB)', 400);
+    // Respeta el máximo firmado en el ticket, no solo el global de 5 MB.
+    if (buffer.length === 0 || buffer.length > ticket.maxBytes) {
+      throw new AppError(
+        `Tamaño de imagen inválido (máximo ${Math.floor(ticket.maxBytes / 1024)} KB)`,
+        400
+      );
     }
 
     // Verificación criptográfica/binaria del archivo real
@@ -163,10 +167,52 @@ class MediaService {
     }
 
     const relativePath = `pins/${userId}/${fileName}`;
-const exists = await storageProvider.exists(relativePath);
-if (!exists) {
-  throw new AppError('La imagen declarada todavía no se ha subido al servidor', 400);
-}
+    const exists = await storageProvider.exists(relativePath);
+    if (!exists) {
+      throw new AppError('La imagen declarada todavía no se ha subido al servidor', 400);
+    }
+  }
+
+  // Convierte la URL pública guardada en pins.photo_url en la clave del storage.
+  // Devuelve null si la URL no es nuestra (datos legacy o manipulados): así nunca
+  // se borra un archivo de otro usuario ni se hace path traversal desde la BD.
+  relativePathFromPhotoUrl(photoUrl: string | null): string | null {
+    if (!photoUrl) return null;
+
+    const basePublicUrl = env.MEDIA_PUBLIC_BASE_URL.replace(/\/+$/, '');
+    const prefix = `${basePublicUrl}/pins/`;
+    if (!photoUrl.startsWith(prefix)) return null;
+
+    const relativePath = photoUrl.slice(prefix.length);
+    // Formato exacto: pins/<userId UUID>/<file UUID>.<ext>
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const fileRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i;
+    // El prefijo ya incluye "pins/", así que quedan <userId>/<fileName>.
+    const parts = relativePath.split('/');
+    if (
+      parts.length !== 2 ||
+      !uuidRegex.test(parts[0]) ||
+      !fileRegex.test(parts[1])
+    ) {
+      return null;
+    }
+
+    return `pins/${relativePath}`;
+  }
+
+  // Borrado best-effort: un fallo del storage no debe convertir un borrado
+  // correcto del pin en un 500, pero sí debe quedar registrado.
+  async deletePhoto(photoUrl: string | null): Promise<void> {
+    const relativePath = this.relativePathFromPhotoUrl(photoUrl);
+    if (!relativePath) return;
+
+    try {
+      await storageProvider.delete(relativePath);
+    } catch (error) {
+      console.error(`No se pudo borrar la foto ${relativePath}:`, error);
+    }
   }
 }
 

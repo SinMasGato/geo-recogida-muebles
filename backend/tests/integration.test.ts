@@ -1,8 +1,12 @@
+import fs from 'fs/promises';
+import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api, closeTestPool, resetTestData } from './helpers';
 
 const PREFIX = 'vitest-bcn-';
 const PASS = 'TestPass123!';
+// UUIDs de usuarios de test que subieron archivos, para limpiarlos al final.
+const uploadedByTestUserIds: string[] = [];
 
 async function registerAndLogin(suffix: string) {
   const email = `${PREFIX}${suffix}@ejemplo.com`;
@@ -47,6 +51,12 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
 
   afterAll(async () => {
     await resetTestData(PREFIX);
+    // Los tests de media suben binarios de prueba: limpiamos solo los
+    // directorios de los usuarios que creó esta suite.
+    const uploadsRoot = path.resolve(process.cwd(), 'uploads', 'pins');
+    for (const userId of uploadedByTestUserIds) {
+      await fs.rm(path.join(uploadsRoot, userId), { recursive: true, force: true });
+    }
     await closeTestPool();
   });
 
@@ -175,6 +185,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     const photoUrl: string = presignRes.body?.data?.photoUrl ?? presignRes.body?.photoUrl;
     expect(uploadUrl).toBeTruthy();
     expect(photoUrl).toContain('/pins/');
+    uploadedByTestUserIds.push(new URL(photoUrl).pathname.split('/')[3]);
 
     // Extraemos solo la ruta (/api/media/upload/:token) para enviarla con Supertest
     const uploadPath = new URL(uploadUrl).pathname;
@@ -208,5 +219,46 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       .send(fakeBuffer);
 
     expect(fakeUploadRes.status).toBe(400);
+  });
+
+  it('borra la imagen del storage al eliminar el pin que la referenciaba', async () => {
+    const user = await registerAndLogin('delete-photo');
+    const validPng = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    ]);
+
+    const presignRes = await api()
+      .post('/api/media/presign')
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .send({ contentType: 'image/png', sizeBytes: validPng.length });
+    expect(presignRes.status).toBe(200);
+
+    const uploadUrl: string = presignRes.body.data.uploadUrl;
+    const photoUrl: string = presignRes.body.data.photoUrl;
+    uploadedByTestUserIds.push(new URL(photoUrl).pathname.split('/')[3]);
+    await api()
+      .put(new URL(uploadUrl).pathname)
+      .set('Content-Type', 'image/png')
+      .send(validPng)
+      .expect(201);
+
+    const relativePath = photoUrl.replace('http://localhost:4000/uploads/', '');
+    const absolutePath = path.resolve(process.cwd(), 'uploads', relativePath);
+    await expect(fs.access(absolutePath)).resolves.toBeUndefined();
+
+    const createRes = await api()
+      .post('/api/pins')
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .send({ category: 'silla', lat: 41.39, lng: 2.17, photoUrl });
+    expect([200, 201]).toContain(createRes.status);
+    const pinId = extractPinId(createRes.body)!;
+
+    await api()
+      .delete(`/api/pins/${pinId}`)
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .expect(200);
+
+    await expect(fs.access(absolutePath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

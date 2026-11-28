@@ -67,6 +67,11 @@ CREATE TABLE IF NOT EXISTS pins (
   location GEOGRAPHY(Point, 4326) NOT NULL,
   photo_url TEXT NULL,
   status pin_status NOT NULL DEFAULT 'disponible',
+  -- Defensa en profundidad: la app valida, pero la BD también debe rechazar categorías inventadas
+  CONSTRAINT chk_pins_category CHECK (category IN (
+    'sofa', 'silla', 'mesa', 'armario', 'cama', 'estanteria',
+    'electrodomestico', 'decoracion', 'otros'
+  )),
   reserved_at TIMESTAMPTZ NULL,
   reservation_expires_at TIMESTAMPTZ NULL,
   collected_at TIMESTAMPTZ NULL,
@@ -105,7 +110,9 @@ CREATE INDEX IF NOT EXISTS idx_pins_created_by_recent
 -- 4. Tabla inmutable de auditoría de seguridad y moderación
 CREATE TABLE IF NOT EXISTS audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  actor_id UUID NULL REFERENCES users(id) ON DELETE SET NULL,
+  -- Sin FK: borrar un usuario no debe poder alterar el registro histórico.
+  -- El UUID se conserva aunque el usuario ya no exista.
+  actor_id UUID NULL,
   action VARCHAR(60) NOT NULL,
   entity_type VARCHAR(40) NOT NULL,
   entity_id UUID NULL,
@@ -116,3 +123,16 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs (entity_type, entity_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
+
+-- Inmutabilidad real en la BD: ni la propia app puede borrar o alterar la auditoría.
+-- CREATE OR REPLACE + DROP TRIGGER IF EXISTS mantiene el script idempotente.
+CREATE OR REPLACE FUNCTION prevent_audit_mutation() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_logs es inmutable: no se permiten UPDATE ni DELETE';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_audit_immutable ON audit_logs;
+CREATE TRIGGER trg_audit_immutable
+BEFORE UPDATE OR DELETE ON audit_logs
+FOR EACH ROW EXECUTE FUNCTION prevent_audit_mutation();
