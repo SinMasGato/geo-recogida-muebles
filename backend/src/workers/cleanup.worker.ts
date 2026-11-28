@@ -1,6 +1,7 @@
 import { env } from '../config/env';
 import { authRepository } from '../modules/auth/auth.repository';
 import { sseManager } from '../modules/events/events.manager';
+import { mediaService } from '../modules/media/media.service';
 import { pinsRepository } from '../modules/pins/pins.repository';
 
 class CleanupWorker {
@@ -55,18 +56,19 @@ class CleanupWorker {
         });
       }
 
-      // 2. Expirar pines que superaron las 24h y retirarlos del mapa por SSE
-      const expiredIds = await pinsRepository.expireOverduePins();
-      for (const pinId of expiredIds) {
-        sseManager.broadcast('pin:deleted', { pinId, reason: 'expirado' });
+      // 2. Expirar pines que superaron las 24h, borrar su foto y retirarlos del mapa por SSE
+      const expiredPins = await pinsRepository.expireOverduePins();
+      for (const pin of expiredPins) {
+        sseManager.broadcast('pin:deleted', { pinId: pin.id, reason: 'expirado' });
       }
+      await Promise.all(expiredPins.map((pin) => mediaService.deletePhoto(pin.photo_url)));
 
       // 3. Purgar refresh tokens viejos (> 30 días)
       const purgedTokens = await authRepository.purgeExpiredTokens(30);
 
-      if (releasedPins.length > 0 || expiredIds.length > 0 || purgedTokens > 0) {
+      if (releasedPins.length > 0 || expiredPins.length > 0 || purgedTokens > 0) {
         console.log(
-          `🧹 Limpieza TTL -> reservas liberadas: ${releasedPins.length}, pines expirados: ${expiredIds.length}, tokens purgados: ${purgedTokens}`
+          `🧹 Limpieza TTL -> reservas liberadas: ${releasedPins.length}, pines expirados: ${expiredPins.length}, tokens purgados: ${purgedTokens}`
         );
       }
     } catch (error) {
