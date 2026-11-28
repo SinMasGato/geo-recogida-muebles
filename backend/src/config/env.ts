@@ -28,6 +28,9 @@ const envSchema = z.object({
   PIN_TTL_HOURS: z.coerce.number().int().positive().default(24),
   RESERVATION_TTL_HOURS: z.coerce.number().int().positive().default(2),
   MAX_ACTIVE_RESERVATIONS_PER_USER: z.coerce.number().int().positive().default(2),
+  // URL base pública de la API. Se usa para construir uploadUrl en lugar de
+  // fiarse del header Host, que un proxy mal configurado puede envenenar.
+  API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
   MEDIA_PUBLIC_BASE_URL: z.string().url().default('http://localhost:4000/uploads'),
   CLEANUP_INTERVAL_SECONDS: z.coerce.number().int().min(15).default(60),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),

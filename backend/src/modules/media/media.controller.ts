@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
 import { presignRequestSchema, uploadTokenParamSchema } from './media.schema';
 import { mediaService } from './media.service';
@@ -8,7 +9,7 @@ export const mediaController = {
     try {
       if (!req.user) throw new AppError('No autenticado', 401);
       const input = presignRequestSchema.parse(req.body);
-      const apiBaseUrl = `${req.protocol}://${req.get('host')}`;
+      const apiBaseUrl = env.API_PUBLIC_URL.replace(/\/+$/, '');
 
       const result = mediaService.createPresignedUpload(req.user.id, input, apiBaseUrl);
       res.status(200).json({ status: 'success', data: result });
