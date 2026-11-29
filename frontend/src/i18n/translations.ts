@@ -1,6 +1,16 @@
 import { PinCategory } from '../types/api';
 
-export type Locale = 'es' | 'ca' | 'fr' | 'ar' | 'ro' | 'en' | 'ur';
+export type Locale =
+  | 'es'
+  | 'ca'
+  | 'fr'
+  | 'ar'
+  | 'ro'
+  | 'en'
+  | 'ur'
+  | 'wo'
+  | 'uk'
+  | 'bg';
 export type TextDirection = 'ltr' | 'rtl';
 
 export interface LocaleOption {
@@ -13,8 +23,11 @@ export const LOCALE_OPTIONS: LocaleOption[] = [
   { code: 'es', label: 'Español', dir: 'ltr' },
   { code: 'ca', label: 'Català', dir: 'ltr' },
   { code: 'fr', label: 'Français', dir: 'ltr' },
+  { code: 'wo', label: 'Wolof', dir: 'ltr' },
   { code: 'ar', label: 'العربية', dir: 'rtl' },
   { code: 'ro', label: 'Română', dir: 'ltr' },
+  { code: 'uk', label: 'Українська', dir: 'ltr' },
+  { code: 'bg', label: 'Български', dir: 'ltr' },
   { code: 'en', label: 'English', dir: 'ltr' },
   { code: 'ur', label: 'اردو', dir: 'rtl' },
 ];
@@ -547,6 +560,198 @@ export const translations: Record<Locale, TranslationDictionary> = {
       otros: 'دیگر',
     },
   },
+  wo: {
+    appTitle: 'ReMueble',
+    appSubtitle: 'Wone te jël jumtukaay yi ci wetu mbalit yi',
+    login: 'Dugg',
+    register: 'Bindu',
+    email: 'Imeel',
+    password: 'Baatug mboq',
+    passwordHint: 'Mín. 8 araf, 1 mag ak 1 nimero',
+    displayName: 'Sa tur walla sa sant',
+    submitLogin: 'Dugg',
+    submitRegister: 'Bindu',
+    switchToRegister: 'Amoo konte? Bindu',
+    switchToLogin: 'Am nga konte? Dugg',
+    logout: 'Génn',
+    loadingSession: 'Mi ngi jokkoo...',
+    quickPublish: 'Wone',
+    reserve: 'Jaglel (2h)',
+    release: 'Bayyi jaglel bi',
+    collect: 'Jël naa ko',
+    deletePin: 'Dindi',
+    navigate: 'Yoon wi',
+    statusAvailable: 'Jàppandi na',
+    statusReserved: 'Jaglel nañu ko',
+    statusCollected: 'Jël nañu ko',
+    allCategories: 'Yépp',
+    liveConnected: 'Ci saa si',
+    liveReconnecting: 'Mi ngi jokkooti...',
+    zoomInHint: 'Jegeelal kàrt bi tuuti ngir gis jumtukaay yi',
+    locateMe: 'Fi ma nekk',
+    gpsError: 'GPS bi doxul. Yëngalal kàrt bi sa loxo.',
+    placeCrosshair: 'Teggal màndarga bi ci kow mbalit mi',
+    confirmLocation: 'Dëggal bérab bi',
+    cancel: 'Bayyi',
+    chooseCategory: 'Ban xeetu jumtukaay la?',
+    takePhoto: 'Jël ab foto (lu la neex)',
+    changePhoto: 'Soppi foto bi',
+    compressingPhoto: 'Mi ngi wàññi foto bi...',
+    noteOptional: 'Kàddu gu gàtt (lu la neex)',
+    notePlaceholder: 'Misaal: Baax na, ci wetu mbalit mi',
+    publishNow: 'Yónnee léegi',
+    publishing: 'Mi ngi yónnee...',
+    reservedByYou: 'Yow yaa ko jaglel',
+    postedBy: 'Ki ko yónnee',
+    noDescription: 'Amul beneen kàddu.',
+    expiresAt: 'Dina fi nekk ba',
+    reservationUntil: 'Jaglel bi ba',
+    pinCreatedToast: 'Jumtukaay bi génn na ci kàrt bi!',
+    pinReservedToast: 'Jaglel nañu ko 2 waxtu',
+    pinReleasedToast: 'Bayyi nañu jaglel bi',
+    pinCollectedToast: 'Màndarga nañu ko ni jël nañu ko!',
+    pinDeletedToast: 'Dindi nañu yëgle bi',
+    close: 'Tëj',
+    categories: {
+      sofa: 'Fotëey',
+      silla: 'Siis',
+      mesa: 'Taabal',
+      armario: 'Armwaar',
+      cama: 'Lal',
+      estanteria: 'Estaseer',
+      electrodomestico: 'Masin yu kër',
+      decoracion: 'Rafetaay',
+      otros: 'Yeneen',
+    },
+  },
+  uk: {
+    appTitle: 'ReMueble',
+    appSubtitle: 'Знаходьте та рятуйте меблі біля контейнерів',
+    login: 'Увійти',
+    register: 'Створити акаунт',
+    email: 'Електронна пошта',
+    password: 'Пароль',
+    passwordHint: 'Мін. 8 символів, 1 велика літера і 1 цифра',
+    displayName: 'Ваше ім’я або нік',
+    submitLogin: 'Увійти',
+    submitRegister: 'Зареєструватися',
+    switchToRegister: 'Немає акаунта? Зареєструватися',
+    switchToLogin: 'Вже є акаунт? Увійти',
+    logout: 'Вийти',
+    loadingSession: 'З’єднання...',
+    quickPublish: 'Додати',
+    reserve: 'Бронювати (2 год)',
+    release: 'Зняти бронь',
+    collect: 'Вже забрав',
+    deletePin: 'Видалити',
+    navigate: 'Маршрут',
+    statusAvailable: 'Доступно',
+    statusReserved: 'Заброньовано',
+    statusCollected: 'Забрано',
+    allCategories: 'Усі',
+    liveConnected: 'Наживо',
+    liveReconnecting: 'Перепідключення...',
+    zoomInHint: 'Наблизьте карту, щоб побачити речі',
+    locateMe: 'Моє місце',
+    gpsError: 'GPS недоступний. Перемістіть карту вручну.',
+    placeCrosshair: 'Наведіть приціл на контейнер',
+    confirmLocation: 'Підтвердити місце',
+    cancel: 'Скасувати',
+    chooseCategory: 'Що це за меблі?',
+    takePhoto: 'Зробити фото (необов’язково)',
+    changePhoto: 'Змінити фото',
+    compressingPhoto: 'Стиснення фото...',
+    noteOptional: 'Коротка нотатка (необов’язково)',
+    notePlaceholder: 'Напр.: у хорошому стані, біля сірого контейнера',
+    publishNow: 'Опублікувати',
+    publishing: 'Публікація...',
+    reservedByYou: 'Заброньовано вами',
+    postedBy: 'Додав(ла)',
+    noDescription: 'Додаткових нотаток немає.',
+    expiresAt: 'Видно до',
+    reservationUntil: 'Бронь до',
+    pinCreatedToast: 'Оголошення додано на карту!',
+    pinReservedToast: 'Заброньовано на 2 години',
+    pinReleasedToast: 'Бронь знято',
+    pinCollectedToast: 'Позначено як забране!',
+    pinDeletedToast: 'Оголошення видалено',
+    close: 'Закрити',
+    categories: {
+      sofa: 'Диван',
+      silla: 'Стілець',
+      mesa: 'Стіл',
+      armario: 'Шафа',
+      cama: 'Ліжко',
+      estanteria: 'Полиця',
+      electrodomestico: 'Техніка',
+      decoracion: 'Декор',
+      otros: 'Інше',
+    },
+  },
+  bg: {
+    appTitle: 'ReMueble',
+    appSubtitle: 'Сигнализирай и спасявай мебели до контейнерите',
+    login: 'Вход',
+    register: 'Създай профил',
+    email: 'Имейл адрес',
+    password: 'Парола',
+    passwordHint: 'Мин. 8 знака, 1 главна буква и 1 цифра',
+    displayName: 'Твоето име или псевдоним',
+    submitLogin: 'Влез',
+    submitRegister: 'Регистрация',
+    switchToRegister: 'Нямаш профил? Регистрирай се',
+    switchToLogin: 'Вече имаш профил? Влез',
+    logout: 'Изход',
+    loadingSession: 'Свързване...',
+    quickPublish: 'Публикувай',
+    reserve: 'Резервирай (2 ч.)',
+    release: 'Освободи',
+    collect: 'Взех го',
+    deletePin: 'Изтрий',
+    navigate: 'Упътване',
+    statusAvailable: 'Свободно',
+    statusReserved: 'Резервирано',
+    statusCollected: 'Взето',
+    allCategories: 'Всички',
+    liveConnected: 'На живо',
+    liveReconnecting: 'Повторно свързване...',
+    zoomInHint: 'Приближете картата, за да видите предметите',
+    locateMe: 'Моето място',
+    gpsError: 'Няма GPS сигнал. Преместете картата ръчно.',
+    placeCrosshair: 'Поставете мерника върху контейнера',
+    confirmLocation: 'Потвърди мястото',
+    cancel: 'Отказ',
+    chooseCategory: 'Каква е мебелта?',
+    takePhoto: 'Направи снимка (по избор)',
+    changePhoto: 'Смени снимката',
+    compressingPhoto: 'Компресиране на снимката...',
+    noteOptional: 'Кратка бележка (по избор)',
+    notePlaceholder: 'Напр. добро състояние, до сивия контейнер',
+    publishNow: 'Публикувай сега',
+    publishing: 'Публикуване...',
+    reservedByYou: 'Резервирано от теб',
+    postedBy: 'Публикувано от',
+    noDescription: 'Няма допълнителни бележки.',
+    expiresAt: 'Видимо до',
+    reservationUntil: 'Резервирано до',
+    pinCreatedToast: 'Обявата е качена на картата!',
+    pinReservedToast: 'Резервирано за 2 часа',
+    pinReleasedToast: 'Резервацията е освободена',
+    pinCollectedToast: 'Отбелязано като взето!',
+    pinDeletedToast: 'Обявата е изтрита',
+    close: 'Затвори',
+    categories: {
+      sofa: 'Диван',
+      silla: 'Стол',
+      mesa: 'Маса',
+      armario: 'Гардероб',
+      cama: 'Легло',
+      estanteria: 'Етажерка',
+      electrodomestico: 'Уреди',
+      decoracion: 'Декорация',
+      otros: 'Други',
+    },
+  },
 };
 
 export function getLocaleDirection(locale: Locale): TextDirection {
@@ -564,7 +769,16 @@ export function getInitialLocale(): Locale {
     // Modo privado estricto
   }
 
-  const nav = navigator.language.toLowerCase();
-  const matched = LOCALE_OPTIONS.find((o) => nav.startsWith(o.code));
-  return matched ? matched.code : 'es';
+  const preferredTags =
+    Array.isArray(navigator.languages) && navigator.languages.length > 0
+      ? navigator.languages
+      : [navigator.language];
+
+  for (const tag of preferredTags) {
+    const baseCode = tag.toLowerCase().split('-')[0];
+    const matched = LOCALE_OPTIONS.find((o) => o.code === baseCode);
+    if (matched) return matched.code;
+  }
+
+  return 'es';
 }
