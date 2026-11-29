@@ -21,10 +21,19 @@ function formatDistance(meters: number | null): string | null {
 
 function formatHour(iso: string | null, locale: Locale): string {
   if (!iso) return '';
-  return new Date(iso).toLocaleTimeString(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return date.toLocaleTimeString([locale, 'es'], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return date.toLocaleTimeString('es', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
 }
 
 export function PinDetailSheet({
