@@ -107,6 +107,16 @@ const IS_APPROXIMATE_SQL = (userParamIdx?: number) => `
   END
 `;
 
+function computeDeterministicFuzz(seed: string): { distanceMeters: number; azimuthRadians: number } {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
+  }
+  const distance = 80 + (Math.abs(hash) % 40);
+  const azimuth = ((Math.abs(hash >> 3) % 360) * Math.PI) / 180;
+  return { distanceMeters: distance, azimuthRadians: azimuth };
+}
+
 export const pinsRepository = {
   async hasRecentDuplicateNear(
     userId: string,
@@ -147,6 +157,25 @@ export const pinsRepository = {
     return withTransaction(async (client) => {
       const isDomicilio = params.pickupMode === 'domicilio';
 
+      let publicLocationSql = 'NULL::geography';
+      const values: unknown[] = [
+        params.userId,
+        params.title,
+        params.description,
+        params.category,
+        params.pickupMode,
+        params.lng,
+        params.lat,
+        params.photoUrl,
+        params.ttlHours,
+      ];
+
+      if (isDomicilio) {
+        const fuzz = computeDeterministicFuzz(`${params.userId}:${params.title}`);
+        values.push(fuzz.distanceMeters, fuzz.azimuthRadians);
+        publicLocationSql = `ST_Project(ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography, $${values.length - 1}::float8, $${values.length}::float8)::geography`;
+      }
+
       const pinRes = await client.query<PinSummaryRow>(
         `INSERT INTO pins (
            created_by,
@@ -166,15 +195,7 @@ export const pinsRepository = {
            $4,
            $5::pin_pickup_mode,
            ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
-           CASE
-             WHEN $5::text = 'domicilio' THEN
-               ST_Project(
-                 ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
-                 (80 + abs(hashtext($1::text || $2::text) % 40))::float8,
-                 radians((abs(hashtext($1::text || $2::text || 'az') % 360))::float8)
-               )::geography
-             ELSE NULL::geography
-           END,
+           ${publicLocationSql},
            $8,
            NOW() + ($9 * INTERVAL '1 hour')
          )
@@ -194,17 +215,7 @@ export const pinsRepository = {
            reservation_expires_at,
            expires_at,
            created_at`,
-        [
-          params.userId,
-          params.title,
-          params.description,
-          params.category,
-          params.pickupMode,
-          params.lng,
-          params.lat,
-          params.photoUrl,
-          params.ttlHours,
-        ]
+        values
       );
 
       const createdPin = pinRes.rows[0];
