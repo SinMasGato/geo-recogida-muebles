@@ -303,21 +303,23 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       .get(`/api/pins/${pinId}`)
       .set('Authorization', `Bearer ${homeowner.accessToken}`);
     expect(ownerDetail.status).toBe(200);
-    expect(ownerDetail.body.data.pickupMode).toBe('domicilio');
-    expect(ownerDetail.body.data.isLocationApproximate).toBe(false);
-    expect(ownerDetail.body.data.lat).toBeCloseTo(exactLat, 4);
-    expect(ownerDetail.body.data.lng).toBeCloseTo(exactLng, 4);
-    expect(ownerDetail.body.data.homeLogistics?.floorNumber).toBe(3);
-    expect(ownerDetail.body.data.homeLogistics?.transportSize).toBe('dos_personas');
+    const ownerPin = ownerDetail.body.data.pin;
+    expect(ownerPin.pickupMode).toBe('domicilio');
+    expect(ownerPin.isLocationApproximate).toBe(false);
+    expect(ownerPin.lat).toBeCloseTo(exactLat, 4);
+    expect(ownerPin.lng).toBeCloseTo(exactLng, 4);
+    expect(ownerPin.homeLogistics?.floorNumber).toBe(3);
+    expect(ownerPin.homeLogistics?.transportSize).toBe('dos_personas');
 
     // 2. Un tercero consulta el pin sin reservarlo: ve ubicación aproximada y coordenadas desplazadas
     const neighborDetail = await api()
       .get(`/api/pins/${pinId}`)
       .set('Authorization', `Bearer ${neighbor.accessToken}`);
     expect(neighborDetail.status).toBe(200);
-    expect(neighborDetail.body.data.isLocationApproximate).toBe(true);
-    const diffLat = Math.abs(neighborDetail.body.data.lat - exactLat);
-    const diffLng = Math.abs(neighborDetail.body.data.lng - exactLng);
+    const neighborPin = neighborDetail.body.data.pin;
+    expect(neighborPin.isLocationApproximate).toBe(true);
+    const diffLat = Math.abs(neighborPin.lat - exactLat);
+    const diffLng = Math.abs(neighborPin.lng - exactLng);
     expect(diffLat > 0.0001 || diffLng > 0.0001).toBe(true);
   });
 
@@ -352,7 +354,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     const preReserve = await api()
       .get(`/api/pins/${pinId}`)
       .set('Authorization', `Bearer ${reserver.accessToken}`);
-    expect(preReserve.body.data.isLocationApproximate).toBe(true);
+    expect(preReserve.body.data.pin.isLocationApproximate).toBe(true);
 
     // Reservar
     const reserveRes = await api()
@@ -365,9 +367,9 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       .get(`/api/pins/${pinId}`)
       .set('Authorization', `Bearer ${reserver.accessToken}`);
     expect(postReserve.status).toBe(200);
-    expect(postReserve.body.data.isLocationApproximate).toBe(false);
-    expect(postReserve.body.data.lat).toBeCloseTo(exactLat, 4);
-    expect(postReserve.body.data.lng).toBeCloseTo(exactLng, 4);
+    expect(postReserve.body.data.pin.isLocationApproximate).toBe(false);
+    expect(postReserve.body.data.pin.lat).toBeCloseTo(exactLat, 4);
+    expect(postReserve.body.data.pin.lng).toBeCloseTo(exactLng, 4);
   });
 
   it('valida el esquema Zod rechazando modo domicilio sin logística o con dimensiones inválidas', async () => {
