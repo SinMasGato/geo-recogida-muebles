@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CATEGORY_ICONS, Locale, translations } from '../i18n/translations';
+import {
+  CATEGORY_ICONS,
+  Locale,
+  TRANSPORT_SIZE_ICONS,
+  translations,
+} from '../i18n/translations';
 import { api, resolveMediaUrl } from '../services/api';
 import { PinDetail, PinSummary, User } from '../types/api';
 
@@ -119,6 +124,20 @@ export function PinDetailSheet({
                     ? t.reservedByYou
                     : t.statusReserved}
                 </span>
+                <span
+                  className={`status-badge ${
+                    pin.pickupMode === 'domicilio'
+                      ? 'mode-badge-home'
+                      : 'mode-badge-street'
+                  }`}
+                >
+                  {pin.pickupMode === 'domicilio'
+                    ? `🏠 ${t.pickupModeHomeShort}`
+                    : `🗑️ ${t.pickupModeStreetShort}`}
+                </span>
+                {pin.isLocationApproximate && (
+                  <span className="approx-badge">🛡️ Aprox.</span>
+                )}
                 {distanceLabel && <span className="meta-pill">📍 {distanceLabel}</span>}
               </div>
             </div>
@@ -141,11 +160,87 @@ export function PinDetailSheet({
         )}
 
         <div className="sheet-body">
+          {pin.isLocationApproximate && (
+            <div className="approx-notice">
+              <span>🛡️</span>
+              <span>{t.approximateLocationNotice}</span>
+            </div>
+          )}
+
           <p className="pin-description">
             {detail?.description ? detail.description : t.noDescription}
           </p>
 
-          <div className="pin-meta-grid">
+          {/* Detalles logísticos para recogida en domicilio */}
+          {detail?.homeLogistics && (
+            <div className="logistics-details-card">
+              <div className="logistics-row">
+                <span className="logistics-label">{t.transportSizeLabel}</span>
+                <span className="logistics-val">
+                  {TRANSPORT_SIZE_ICONS[detail.homeLogistics.transportSize]}{' '}
+                  {t.transportSizes[detail.homeLogistics.transportSize]}
+                </span>
+              </div>
+
+              <div className="logistics-row">
+                <span className="logistics-label">
+                  {detail.homeLogistics.floorNumber !== null &&
+                  detail.homeLogistics.floorNumber !== undefined
+                    ? detail.homeLogistics.floorNumber === 0
+                      ? 'Planta baja'
+                      : `Planta ${detail.homeLogistics.floorNumber}`
+                    : 'Planta baja'}
+                </span>
+                <span className="logistics-val">
+                  {detail.homeLogistics.hasElevator
+                    ? `🛗 ${t.hasElevator}`
+                    : 'Sin ascensor'}
+                </span>
+              </div>
+
+              <div className="logistics-row">
+                <span className="logistics-label">
+                  {detail.homeLogistics.isDisassembled
+                    ? `🔧 ${t.isDisassembled}`
+                    : 'Montado'}
+                </span>
+                <span className="logistics-val">
+                  {detail.homeLogistics.needsHelpCarrying
+                    ? `👥 ${t.needsHelpCarrying}`
+                    : 'Lo baja el anunciante'}
+                </span>
+              </div>
+
+              {detail.homeLogistics.dimensionsApprox && (
+                <div className="logistics-row">
+                  <span className="logistics-label">{t.dimensionsLabel}</span>
+                  <span className="logistics-val">
+                    {detail.homeLogistics.dimensionsApprox}
+                  </span>
+                </div>
+              )}
+
+              {detail.homeLogistics.weightApproxKg && (
+                <div className="logistics-row">
+                  <span className="logistics-label">{t.weightApproxLabel}</span>
+                  <span className="logistics-val">
+                    {detail.homeLogistics.weightApproxKg} kg
+                  </span>
+                </div>
+              )}
+
+              {detail.homeLogistics.timeSlots && (
+                <div className="logistics-row">
+                  <span className="logistics-label">{t.timeSlotsLabel}</span>
+                  <span className="logistics-val">
+                    {detail.homeLogistics.timeSlots}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="pin-meta-grid" style={{ marginTop: '12px' }}>
             {detail?.creatorName && (
               <span>
                 👤 {t.postedBy}: <strong>{detail.creatorName}</strong>
