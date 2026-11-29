@@ -80,8 +80,8 @@ const EFFECTIVE_LAT_SQL = (userParamIdx?: number) => `
   ROUND(
     CASE
       WHEN p.pickup_mode = 'calle' THEN ST_Y(p.location::geometry)
-      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx} THEN ST_Y(p.location::geometry)` : ''}
-      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_Y(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx}::uuid THEN ST_Y(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx}::uuid AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_Y(p.location::geometry)` : ''}
       ELSE ST_Y(COALESCE(p.public_location, p.location)::geometry)
     END::numeric, 5
   )::float8
@@ -91,8 +91,8 @@ const EFFECTIVE_LNG_SQL = (userParamIdx?: number) => `
   ROUND(
     CASE
       WHEN p.pickup_mode = 'calle' THEN ST_X(p.location::geometry)
-      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx} THEN ST_X(p.location::geometry)` : ''}
-      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_X(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx}::uuid THEN ST_X(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx}::uuid AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_X(p.location::geometry)` : ''}
       ELSE ST_X(COALESCE(p.public_location, p.location)::geometry)
     END::numeric, 5
   )::float8
@@ -101,11 +101,21 @@ const EFFECTIVE_LNG_SQL = (userParamIdx?: number) => `
 const IS_APPROXIMATE_SQL = (userParamIdx?: number) => `
   CASE
     WHEN p.pickup_mode = 'domicilio' AND NOT (
-      ${userParamIdx ? `p.created_by = $${userParamIdx} OR (p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()))` : 'FALSE'}
+      ${userParamIdx ? `p.created_by = $${userParamIdx}::uuid OR (p.reserved_by = $${userParamIdx}::uuid AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()))` : 'FALSE'}
     ) THEN TRUE
     ELSE FALSE
   END
 `;
+
+function computeDeterministicFuzz(seed: string): { distanceMeters: number; azimuthRadians: number } {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
+  }
+  const distance = 80 + (Math.abs(hash) % 40);
+  const azimuth = ((Math.abs(hash >> 3) % 360) * Math.PI) / 180;
+  return { distanceMeters: distance, azimuthRadians: azimuth };
+}
 
 export const pinsRepository = {
   async hasRecentDuplicateNear(
@@ -147,6 +157,25 @@ export const pinsRepository = {
     return withTransaction(async (client) => {
       const isDomicilio = params.pickupMode === 'domicilio';
 
+      let publicLocationSql = 'NULL::geography';
+      const values: unknown[] = [
+        params.userId,
+        params.title,
+        params.description,
+        params.category,
+        params.pickupMode,
+        params.lng,
+        params.lat,
+        params.photoUrl,
+        params.ttlHours,
+      ];
+
+      if (isDomicilio) {
+        const fuzz = computeDeterministicFuzz(`${params.userId}:${params.title}`);
+        values.push(fuzz.distanceMeters, fuzz.azimuthRadians);
+        publicLocationSql = `ST_Project(ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography, $${values.length - 1}::float8, $${values.length}::float8)::geography`;
+      }
+
       const pinRes = await client.query<PinSummaryRow>(
         `INSERT INTO pins (
            created_by,
@@ -160,21 +189,13 @@ export const pinsRepository = {
            expires_at
          )
          VALUES (
-           $1,
+           $1::uuid,
            $2,
            $3,
            $4,
-           $5,
+           $5::pin_pickup_mode,
            ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
-           CASE
-             WHEN $5 = 'domicilio'::pin_pickup_mode THEN
-               ST_Project(
-                 ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
-                 80 + abs(hashtext($1 || $2) % 40),
-                 radians(abs(hashtext($1 || $2 || 'az') % 360))
-               )
-             ELSE NULL
-           END,
+           ${publicLocationSql},
            $8,
            NOW() + ($9 * INTERVAL '1 hour')
          )
@@ -194,17 +215,7 @@ export const pinsRepository = {
            reservation_expires_at,
            expires_at,
            created_at`,
-        [
-          params.userId,
-          params.title,
-          params.description,
-          params.category,
-          params.pickupMode,
-          params.lng,
-          params.lat,
-          params.photoUrl,
-          params.ttlHours,
-        ]
+        values
       );
 
       const createdPin = pinRes.rows[0];
@@ -225,7 +236,7 @@ export const pinsRepository = {
              weight_approx_kg,
              time_slots
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+           VALUES ($1::uuid, $2, $3, $4, $5, $6::transport_size, $7, $8, $9, $10, $11, $12)`,
           [
             createdPin.id,
             params.homeLogistics.floorNumber ?? null,
@@ -272,7 +283,7 @@ export const pinsRepository = {
     let modeClause = '';
     if (params.pickupMode) {
       values.push(params.pickupMode);
-      modeClause = `AND p.pickup_mode = $${values.length}`;
+      modeClause = `AND p.pickup_mode = $${values.length}::pin_pickup_mode`;
     }
 
     values.push(params.limit ?? 100);
@@ -359,7 +370,7 @@ export const pinsRepository = {
     let modeClause = '';
     if (params.pickupMode) {
       values.push(params.pickupMode);
-      modeClause = `AND p.pickup_mode = $${values.length}`;
+      modeClause = `AND p.pickup_mode = $${values.length}::pin_pickup_mode`;
     }
 
     values.push(params.limit ?? 100);
