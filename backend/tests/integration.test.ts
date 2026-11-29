@@ -105,7 +105,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
         lng: 2.1699,
       });
 
-    expect([200, 201]).toContain(createRes.status);
+    expect([200, 201], `Crear pin falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const createdId = extractPinId(createRes.body);
     expect(createdId).toBeTruthy();
 
@@ -145,7 +145,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
         lng: 2.1649,
       });
 
-    expect([200, 201]).toContain(createRes.status);
+    expect([200, 201], `Crear pin autor falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body);
     expect(pinId).toBeTruthy();
 
@@ -251,7 +251,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       .post('/api/pins')
       .set('Authorization', `Bearer ${user.accessToken}`)
       .send({ category: 'silla', lat: 41.39, lng: 2.17, photoUrl });
-    expect([200, 201]).toContain(createRes.status);
+    expect([200, 201], `Crear pin con foto falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body)!;
 
     await api()
@@ -294,7 +294,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
         },
       });
 
-    expect([200, 201]).toContain(createRes.status);
+    expect([200, 201], `Crear pin domicilio falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body);
     expect(pinId).toBeTruthy();
 
@@ -347,7 +347,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
         },
       });
 
-    expect([200, 201]).toContain(createRes.status);
+    expect([200, 201], `Crear pin armario falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body)!;
 
     // Antes de reservar: aproximado

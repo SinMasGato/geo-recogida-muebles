@@ -160,11 +160,11 @@ export const pinsRepository = {
            expires_at
          )
          VALUES (
-           $1,
+           $1::uuid,
            $2,
            $3,
            $4,
-           $5,
+           $5::pin_pickup_mode,
            ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
            CASE
              WHEN $5::text = 'domicilio' THEN
@@ -172,8 +172,8 @@ export const pinsRepository = {
                  ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
                  (80 + abs(hashtext($1::text || $2::text) % 40))::float8,
                  radians((abs(hashtext($1::text || $2::text || 'az') % 360))::float8)
-               )
-             ELSE NULL
+               )::geography
+             ELSE NULL::geography
            END,
            $8,
            NOW() + ($9 * INTERVAL '1 hour')
@@ -225,7 +225,7 @@ export const pinsRepository = {
              weight_approx_kg,
              time_slots
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+           VALUES ($1::uuid, $2, $3, $4, $5, $6::transport_size, $7, $8, $9, $10, $11, $12)`,
           [
             createdPin.id,
             params.homeLogistics.floorNumber ?? null,
@@ -272,7 +272,7 @@ export const pinsRepository = {
     let modeClause = '';
     if (params.pickupMode) {
       values.push(params.pickupMode);
-      modeClause = `AND p.pickup_mode = $${values.length}`;
+      modeClause = `AND p.pickup_mode = $${values.length}::pin_pickup_mode`;
     }
 
     values.push(params.limit ?? 100);
@@ -359,7 +359,7 @@ export const pinsRepository = {
     let modeClause = '';
     if (params.pickupMode) {
       values.push(params.pickupMode);
-      modeClause = `AND p.pickup_mode = $${values.length}`;
+      modeClause = `AND p.pickup_mode = $${values.length}::pin_pickup_mode`;
     }
 
     values.push(params.limit ?? 100);
