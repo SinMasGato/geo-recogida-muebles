@@ -1,5 +1,10 @@
 import { query, withTransaction } from '../../config/database';
-import { PinCategory } from './pins.schema';
+import {
+  HomeLogisticsInput,
+  PinCategory,
+  PinPickupMode,
+  TransportSize,
+} from './pins.schema';
 
 export type PinStatus = 'disponible' | 'reservado' | 'recogido' | 'expirado';
 
@@ -7,9 +12,11 @@ export interface PinSummaryRow {
   id: string;
   title: string;
   category: PinCategory;
+  pickup_mode: PinPickupMode;
   status: PinStatus;
   lat: number;
   lng: number;
+  is_location_approximate: boolean;
   photo_url: string | null;
   distance_meters: number | null;
   created_by: string;
@@ -19,11 +26,26 @@ export interface PinSummaryRow {
   created_at: Date;
 }
 
+export interface HomeLogisticsRow {
+  floor_number: number | null;
+  has_elevator: boolean;
+  is_disassembled: boolean;
+  needs_help_carrying: boolean;
+  transport_size: TransportSize;
+  width_cm: number | null;
+  height_cm: number | null;
+  depth_cm: number | null;
+  dimensions_approx: string | null;
+  weight_approx_kg: number | null;
+  time_slots: string | null;
+}
+
 export interface PinDetailRow extends PinSummaryRow {
   description: string | null;
   reserved_at: Date | null;
   collected_at: Date | null;
   creator_name: string;
+  home_logistics: HomeLogisticsRow | null;
 }
 
 export type ReservePinOutcome =
@@ -51,6 +73,37 @@ const EFFECTIVE_RES_EXPIRES_SQL = `
   CASE
     WHEN p.status = 'reservado' AND p.reservation_expires_at <= NOW() THEN NULL
     ELSE p.reservation_expires_at
+  END
+`;
+
+const EFFECTIVE_LAT_SQL = (userParamIdx?: number) => `
+  ROUND(
+    CASE
+      WHEN p.pickup_mode = 'calle' THEN ST_Y(p.location::geometry)
+      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx} THEN ST_Y(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_Y(p.location::geometry)` : ''}
+      ELSE ST_Y(COALESCE(p.public_location, p.location)::geometry)
+    END::numeric, 5
+  )::float8
+`;
+
+const EFFECTIVE_LNG_SQL = (userParamIdx?: number) => `
+  ROUND(
+    CASE
+      WHEN p.pickup_mode = 'calle' THEN ST_X(p.location::geometry)
+      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx} THEN ST_X(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_X(p.location::geometry)` : ''}
+      ELSE ST_X(COALESCE(p.public_location, p.location)::geometry)
+    END::numeric, 5
+  )::float8
+`;
+
+const IS_APPROXIMATE_SQL = (userParamIdx?: number) => `
+  CASE
+    WHEN p.pickup_mode = 'domicilio' AND NOT (
+      ${userParamIdx ? `p.created_by = $${userParamIdx} OR (p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()))` : 'FALSE'}
+    ) THEN TRUE
+    ELSE FALSE
   END
 `;
 
@@ -84,48 +137,114 @@ export const pinsRepository = {
     title: string;
     description: string | null;
     category: PinCategory;
+    pickupMode: PinPickupMode;
     lng: number;
     lat: number;
     photoUrl: string | null;
     ttlHours: number;
+    homeLogistics?: HomeLogisticsInput;
   }): Promise<PinSummaryRow> {
-    const res = await query<PinSummaryRow>(
-      `INSERT INTO pins (created_by, title, description, category, location, photo_url, expires_at)
-       VALUES (
-         $1,
-         $2,
-         $3,
-         $4,
-         ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography,
-         $7,
-         NOW() + ($8 * INTERVAL '1 hour')
-       )
-       RETURNING
-         id,
-         title,
-         category,
-         status,
-         ROUND(ST_Y(location::geometry)::numeric, 5)::float8 AS lat,
-         ROUND(ST_X(location::geometry)::numeric, 5)::float8 AS lng,
-         photo_url,
-         NULL::float8 AS distance_meters,
-         created_by,
-         reserved_by,
-         reservation_expires_at,
-         expires_at,
-         created_at`,
-      [
-        params.userId,
-        params.title,
-        params.description,
-        params.category,
-        params.lng,
-        params.lat,
-        params.photoUrl,
-        params.ttlHours,
-      ]
-    );
-    return res.rows[0];
+    return withTransaction(async (client) => {
+      const isDomicilio = params.pickupMode === 'domicilio';
+
+      const pinRes = await client.query<PinSummaryRow>(
+        `INSERT INTO pins (
+           created_by,
+           title,
+           description,
+           category,
+           pickup_mode,
+           location,
+           public_location,
+           photo_url,
+           expires_at
+         )
+         VALUES (
+           $1,
+           $2,
+           $3,
+           $4,
+           $5,
+           ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
+           CASE
+             WHEN $5 = 'domicilio'::pin_pickup_mode THEN
+               ST_Project(
+                 ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
+                 80 + abs(hashtext($1 || $2) % 40),
+                 radians(abs(hashtext($1 || $2 || 'az') % 360))
+               )
+             ELSE NULL
+           END,
+           $8,
+           NOW() + ($9 * INTERVAL '1 hour')
+         )
+         RETURNING
+           id,
+           title,
+           category,
+           pickup_mode,
+           status,
+           ROUND(ST_Y(location::geometry)::numeric, 5)::float8 AS lat,
+           ROUND(ST_X(location::geometry)::numeric, 5)::float8 AS lng,
+           FALSE AS is_location_approximate,
+           photo_url,
+           NULL::float8 AS distance_meters,
+           created_by,
+           reserved_by,
+           reservation_expires_at,
+           expires_at,
+           created_at`,
+        [
+          params.userId,
+          params.title,
+          params.description,
+          params.category,
+          params.pickupMode,
+          params.lng,
+          params.lat,
+          params.photoUrl,
+          params.ttlHours,
+        ]
+      );
+
+      const createdPin = pinRes.rows[0];
+
+      if (isDomicilio && params.homeLogistics) {
+        await client.query(
+          `INSERT INTO pin_home_logistics (
+             pin_id,
+             floor_number,
+             has_elevator,
+             is_disassembled,
+             needs_help_carrying,
+             transport_size,
+             width_cm,
+             height_cm,
+             depth_cm,
+             dimensions_approx,
+             weight_approx_kg,
+             time_slots
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [
+            createdPin.id,
+            params.homeLogistics.floorNumber ?? null,
+            params.homeLogistics.hasElevator ?? false,
+            params.homeLogistics.isDisassembled ?? false,
+            params.homeLogistics.needsHelpCarrying ?? false,
+            params.homeLogistics.transportSize ?? 'coche',
+            params.homeLogistics.widthCm ?? null,
+            params.homeLogistics.heightCm ?? null,
+            params.homeLogistics.depthCm ?? null,
+            params.homeLogistics.dimensionsApprox ?? null,
+            params.homeLogistics.weightApproxKg ?? null,
+            params.homeLogistics.timeSlots ?? null,
+          ]
+        );
+      }
+
+      return createdPin;
+    });
   },
 
   async searchByRadius(params: {
@@ -133,14 +252,27 @@ export const pinsRepository = {
     lat: number;
     radiusMeters: number;
     category?: PinCategory;
+    pickupMode?: PinPickupMode;
+    currentUserId?: string;
     limit?: number;
   }): Promise<PinSummaryRow[]> {
     const values: unknown[] = [params.lng, params.lat, params.radiusMeters];
-    let categoryClause = '';
+    let userIdx: number | undefined;
+    if (params.currentUserId) {
+      values.push(params.currentUserId);
+      userIdx = values.length;
+    }
 
+    let categoryClause = '';
     if (params.category) {
       values.push(params.category);
       categoryClause = `AND p.category = $${values.length}`;
+    }
+
+    let modeClause = '';
+    if (params.pickupMode) {
+      values.push(params.pickupMode);
+      modeClause = `AND p.pickup_mode = $${values.length}`;
     }
 
     values.push(params.limit ?? 100);
@@ -151,13 +283,15 @@ export const pinsRepository = {
          p.id,
          p.title,
          p.category,
+         p.pickup_mode,
          ${EFFECTIVE_STATUS_SQL} AS status,
-         ROUND(ST_Y(p.location::geometry)::numeric, 5)::float8 AS lat,
-         ROUND(ST_X(p.location::geometry)::numeric, 5)::float8 AS lng,
+         ${EFFECTIVE_LAT_SQL(userIdx)} AS lat,
+         ${EFFECTIVE_LNG_SQL(userIdx)} AS lng,
+         ${IS_APPROXIMATE_SQL(userIdx)} AS is_location_approximate,
          p.photo_url,
          ROUND(
            ST_Distance(
-             p.location,
+             COALESCE(p.public_location, p.location),
              ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography
            )
          )::float8 AS distance_meters,
@@ -170,11 +304,12 @@ export const pinsRepository = {
        WHERE p.status IN ('disponible', 'reservado')
          AND p.expires_at > NOW()
          AND ST_DWithin(
-           p.location,
+           COALESCE(p.public_location, p.location),
            ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography,
            $3
          )
          ${categoryClause}
+         ${modeClause}
        ORDER BY distance_meters ASC
        LIMIT ${limitParam}`,
       values
@@ -190,9 +325,17 @@ export const pinsRepository = {
     userLng?: number;
     userLat?: number;
     category?: PinCategory;
+    pickupMode?: PinPickupMode;
+    currentUserId?: string;
     limit?: number;
   }): Promise<PinSummaryRow[]> {
     const values: unknown[] = [params.minLng, params.minLat, params.maxLng, params.maxLat];
+
+    let userIdx: number | undefined;
+    if (params.currentUserId) {
+      values.push(params.currentUserId);
+      userIdx = values.length;
+    }
 
     let distanceSelect = 'NULL::float8 AS distance_meters';
     if (params.userLng !== undefined && params.userLat !== undefined) {
@@ -201,7 +344,7 @@ export const pinsRepository = {
       const latIdx = values.length;
       distanceSelect = `ROUND(
         ST_Distance(
-          p.location,
+          COALESCE(p.public_location, p.location),
           ST_SetSRID(ST_MakePoint($${lngIdx}, $${latIdx}), 4326)::geography
         )
       )::float8 AS distance_meters`;
@@ -213,6 +356,12 @@ export const pinsRepository = {
       categoryClause = `AND p.category = $${values.length}`;
     }
 
+    let modeClause = '';
+    if (params.pickupMode) {
+      values.push(params.pickupMode);
+      modeClause = `AND p.pickup_mode = $${values.length}`;
+    }
+
     values.push(params.limit ?? 100);
     const limitParam = `$${values.length}`;
 
@@ -222,9 +371,11 @@ export const pinsRepository = {
          p.id,
          p.title,
          p.category,
+         p.pickup_mode,
          ${EFFECTIVE_STATUS_SQL} AS status,
-         ROUND(ST_Y(p.location::geometry)::numeric, 5)::float8 AS lat,
-         ROUND(ST_X(p.location::geometry)::numeric, 5)::float8 AS lng,
+         ${EFFECTIVE_LAT_SQL(userIdx)} AS lat,
+         ${EFFECTIVE_LNG_SQL(userIdx)} AS lng,
+         ${IS_APPROXIMATE_SQL(userIdx)} AS is_location_approximate,
          p.photo_url,
          ${distanceSelect},
          p.created_by,
@@ -236,10 +387,11 @@ export const pinsRepository = {
        WHERE p.status IN ('disponible', 'reservado')
          AND p.expires_at > NOW()
          AND ST_Intersects(
-           p.location,
+           COALESCE(p.public_location, p.location),
            ST_MakeEnvelope($1, $2, $3, $4, 4326)::geography
          )
          ${categoryClause}
+         ${modeClause}
        ORDER BY p.created_at DESC
        LIMIT ${limitParam}`,
       values
@@ -247,16 +399,25 @@ export const pinsRepository = {
     return res.rows;
   },
 
-  async findById(pinId: string): Promise<PinDetailRow | null> {
+  async findById(pinId: string, currentUserId?: string): Promise<PinDetailRow | null> {
+    const values: unknown[] = [pinId];
+    let userIdx: number | undefined;
+    if (currentUserId) {
+      values.push(currentUserId);
+      userIdx = values.length;
+    }
+
     const res = await query<PinDetailRow>(
       `SELECT
          p.id,
          p.title,
          p.description,
          p.category,
+         p.pickup_mode,
          ${EFFECTIVE_STATUS_SQL} AS status,
-         ROUND(ST_Y(p.location::geometry)::numeric, 5)::float8 AS lat,
-         ROUND(ST_X(p.location::geometry)::numeric, 5)::float8 AS lng,
+         ${EFFECTIVE_LAT_SQL(userIdx)} AS lat,
+         ${EFFECTIVE_LNG_SQL(userIdx)} AS lng,
+         ${IS_APPROXIMATE_SQL(userIdx)} AS is_location_approximate,
          p.photo_url,
          NULL::float8 AS distance_meters,
          p.created_by,
@@ -266,11 +427,29 @@ export const pinsRepository = {
          p.collected_at,
          p.expires_at,
          p.created_at,
-         u.display_name AS creator_name
+         u.display_name AS creator_name,
+         CASE
+           WHEN hl.pin_id IS NOT NULL THEN
+             json_build_object(
+               'floor_number', hl.floor_number,
+               'has_elevator', hl.has_elevator,
+               'is_disassembled', hl.is_disassembled,
+               'needs_help_carrying', hl.needs_help_carrying,
+               'transport_size', hl.transport_size,
+               'width_cm', hl.width_cm,
+               'height_cm', hl.height_cm,
+               'depth_cm', hl.depth_cm,
+               'dimensions_approx', hl.dimensions_approx,
+               'weight_approx_kg', hl.weight_approx_kg,
+               'time_slots', hl.time_slots
+             )
+           ELSE NULL
+         END AS home_logistics
        FROM pins p
        JOIN users u ON u.id = p.created_by
+       LEFT JOIN pin_home_logistics hl ON hl.pin_id = p.id
        WHERE p.id = $1`,
-      [pinId]
+      values
     );
     return res.rows[0] || null;
   },
@@ -312,6 +491,7 @@ export const pinsRepository = {
       }
 
       // 4. UPDATE atómico condicional: solo reserva si sigue libre (o si la reserva previa venció)
+      // Como el usuario acaba de reservar, recibe la coordenada real desvelada
       const updateRes = await client.query<PinSummaryRow>(
         `UPDATE pins
          SET status = 'reservado',
@@ -328,9 +508,11 @@ export const pinsRepository = {
            id,
            title,
            category,
+           pickup_mode,
            status,
            ROUND(ST_Y(location::geometry)::numeric, 5)::float8 AS lat,
            ROUND(ST_X(location::geometry)::numeric, 5)::float8 AS lng,
+           FALSE AS is_location_approximate,
            photo_url,
            NULL::float8 AS distance_meters,
            created_by,
@@ -368,9 +550,11 @@ export const pinsRepository = {
          id,
          title,
          category,
+         pickup_mode,
          status,
          ROUND(ST_Y(location::geometry)::numeric, 5)::float8 AS lat,
          ROUND(ST_X(location::geometry)::numeric, 5)::float8 AS lng,
+         FALSE AS is_location_approximate,
          photo_url,
          NULL::float8 AS distance_meters,
          created_by,
@@ -404,9 +588,11 @@ export const pinsRepository = {
          id,
          title,
          category,
+         pickup_mode,
          status,
          ROUND(ST_Y(location::geometry)::numeric, 5)::float8 AS lat,
          ROUND(ST_X(location::geometry)::numeric, 5)::float8 AS lng,
+         FALSE AS is_location_approximate,
          photo_url,
          NULL::float8 AS distance_meters,
          created_by,
@@ -451,9 +637,11 @@ export const pinsRepository = {
          id,
          title,
          category,
+         pickup_mode,
          status,
          ROUND(ST_Y(location::geometry)::numeric, 5)::float8 AS lat,
          ROUND(ST_X(location::geometry)::numeric, 5)::float8 AS lng,
+         FALSE AS is_location_approximate,
          photo_url,
          NULL::float8 AS distance_meters,
          created_by,

@@ -3,19 +3,46 @@ import { AppError } from '../../utils/AppError';
 import { AuthUserPayload } from '../../types/express';
 import { auditRepository } from '../audit/audit.repository';
 import { sseManager } from '../events/events.manager';
-import { CATEGORY_DEFAULT_TITLES, CreatePinInput, SearchPinsInput } from './pins.schema';
-import { PinDetailRow, PinSummaryRow, pinsRepository } from './pins.repository';
+import {
+  CATEGORY_DEFAULT_TITLES,
+  CreatePinInput,
+  SearchPinsInput,
+} from './pins.schema';
+import {
+  HomeLogisticsRow,
+  PinDetailRow,
+  PinSummaryRow,
+  pinsRepository,
+} from './pins.repository';
 import { mediaService } from '../media/media.service';
 
+function mapHomeLogistics(row: HomeLogisticsRow | null) {
+  if (!row) return null;
+  return {
+    floorNumber: row.floor_number,
+    hasElevator: row.has_elevator,
+    isDisassembled: row.is_disassembled,
+    needsHelpCarrying: row.needs_help_carrying,
+    transportSize: row.transport_size,
+    widthCm: row.width_cm,
+    heightCm: row.height_cm,
+    depthCm: row.depth_cm,
+    dimensionsApprox: row.dimensions_approx,
+    weightApproxKg: row.weight_approx_kg,
+    timeSlots: row.time_slots,
+  };
+}
 
 function mapPinSummary(row: PinSummaryRow) {
   return {
     id: row.id,
     title: row.title,
     category: row.category,
+    pickupMode: row.pickup_mode,
     status: row.status,
     lat: row.lat,
     lng: row.lng,
+    isLocationApproximate: row.is_location_approximate,
     photoUrl: row.photo_url,
     distanceMeters: row.distance_meters,
     createdBy: row.created_by,
@@ -33,6 +60,7 @@ function mapPinDetail(row: PinDetailRow) {
     reservedAt: row.reserved_at,
     collectedAt: row.collected_at,
     creatorName: row.creator_name,
+    homeLogistics: mapHomeLogistics(row.home_logistics),
   };
 }
 
@@ -62,10 +90,13 @@ export const pinsService = {
       title,
       description: input.description ?? null,
       category: input.category,
+      pickupMode: input.pickupMode,
       lng: input.lng,
       lat: input.lat,
       photoUrl: input.photoUrl ?? null,
       ttlHours: env.PIN_TTL_HOURS,
+      homeLogistics:
+        input.pickupMode === 'domicilio' ? input.homeLogistics : undefined,
     });
 
     const dto = mapPinSummary(created);
@@ -77,6 +108,7 @@ export const pinsService = {
       entityId: dto.id,
       metadata: {
         category: dto.category,
+        pickupMode: dto.pickupMode,
         lat: dto.lat,
         lng: dto.lng,
         hasPhoto: Boolean(dto.photoUrl),
@@ -89,7 +121,7 @@ export const pinsService = {
     return dto;
   },
 
-  async searchPins(input: SearchPinsInput) {
+  async searchPins(input: SearchPinsInput, currentUserId?: string) {
     const hasBbox =
       input.minLat !== undefined &&
       input.minLng !== undefined &&
@@ -105,6 +137,8 @@ export const pinsService = {
         userLng: input.lng,
         userLat: input.lat,
         category: input.category,
+        pickupMode: input.pickupMode,
+        currentUserId,
         limit: 100,
       });
       return rows.map(mapPinSummary);
@@ -121,14 +155,16 @@ export const pinsService = {
       lat: input.lat!,
       radiusMeters: effectiveRadius,
       category: input.category,
+      pickupMode: input.pickupMode,
+      currentUserId,
       limit: 100,
     });
 
     return rows.map(mapPinSummary);
   },
 
-  async getPinDetail(pinId: string) {
-    const pin = await pinsRepository.findById(pinId);
+  async getPinDetail(pinId: string, currentUserId?: string) {
+    const pin = await pinsRepository.findById(pinId, currentUserId);
     if (!pin) {
       throw new AppError('Objeto no encontrado', 404);
     }

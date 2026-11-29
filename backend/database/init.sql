@@ -15,6 +15,18 @@ EXCEPTION
   WHEN duplicate_object THEN null;
 END $$;
 
+DO $$ BEGIN
+  CREATE TYPE pin_pickup_mode AS ENUM ('calle', 'domicilio');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE transport_size AS ENUM ('a_pie', 'coche', 'furgoneta', 'dos_personas');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
 -- Función reutilizable para actualizar automáticamente la columna updated_at
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
@@ -65,6 +77,8 @@ CREATE TABLE IF NOT EXISTS pins (
   description TEXT NULL,
   category VARCHAR(50) NOT NULL,
   location GEOGRAPHY(Point, 4326) NOT NULL,
+  public_location GEOGRAPHY(Point, 4326) NULL,
+  pickup_mode pin_pickup_mode NOT NULL DEFAULT 'calle',
   photo_url TEXT NULL,
   status pin_status NOT NULL DEFAULT 'disponible',
   -- Defensa en profundidad: la app valida, pero la BD también debe rechazar categorías inventadas
@@ -98,6 +112,8 @@ CREATE INDEX IF NOT EXISTS idx_pins_location_gist ON pins USING GIST (location);
 
 -- Índice para filtrar pines visibles y vigentes en tiempo real
 CREATE INDEX IF NOT EXISTS idx_pins_status_expires ON pins (status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_pins_effective_location_gist ON pins USING GIST (COALESCE(public_location, location));
+CREATE INDEX IF NOT EXISTS idx_pins_mode_status ON pins (pickup_mode, status);
 
 -- Índice parcial: solo indexa filas reservadas para validar el límite de 2 reservas/usuario
 CREATE INDEX IF NOT EXISTS idx_pins_reserved_by_active
@@ -107,7 +123,38 @@ CREATE INDEX IF NOT EXISTS idx_pins_reserved_by_active
 CREATE INDEX IF NOT EXISTS idx_pins_created_by_recent
   ON pins (created_by, created_at DESC);
 
--- 4. Tabla inmutable de auditoría de seguridad y moderación
+-- 4. Tabla satélite 1:1 para logística de recogida en domicilio
+CREATE TABLE IF NOT EXISTS pin_home_logistics (
+  pin_id UUID PRIMARY KEY REFERENCES pins(id) ON DELETE CASCADE,
+  floor_number SMALLINT NULL,
+  has_elevator BOOLEAN NOT NULL DEFAULT FALSE,
+  is_disassembled BOOLEAN NOT NULL DEFAULT FALSE,
+  needs_help_carrying BOOLEAN NOT NULL DEFAULT FALSE,
+  transport_size transport_size NOT NULL DEFAULT 'coche',
+  width_cm SMALLINT NULL,
+  height_cm SMALLINT NULL,
+  depth_cm SMALLINT NULL,
+  dimensions_approx VARCHAR(60) NULL,
+  weight_approx_kg SMALLINT NULL,
+  time_slots VARCHAR(120) NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_floor_range CHECK (floor_number IS NULL OR (floor_number >= -5 AND floor_number <= 100)),
+  CONSTRAINT chk_weight_positive CHECK (weight_approx_kg IS NULL OR (weight_approx_kg > 0 AND weight_approx_kg <= 1000)),
+  CONSTRAINT chk_dims_positive CHECK (
+    (width_cm IS NULL OR width_cm > 0) AND
+    (height_cm IS NULL OR height_cm > 0) AND
+    (depth_cm IS NULL OR depth_cm > 0)
+  )
+);
+
+CREATE TRIGGER trg_pin_home_logistics_updated_at
+BEFORE UPDATE ON pin_home_logistics
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE INDEX IF NOT EXISTS idx_pin_home_logistics_transport ON pin_home_logistics (transport_size);
+
+-- 5. Tabla inmutable de auditoría de seguridad y moderación
 CREATE TABLE IF NOT EXISTS audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   -- Sin FK: borrar un usuario no debe poder alterar el registro histórico.
