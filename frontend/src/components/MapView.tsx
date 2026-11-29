@@ -9,7 +9,7 @@ import {
 } from '../i18n/translations';
 import { usePinEvents } from '../hooks/usePinEvents';
 import { api } from '../services/api';
-import { PinCategory, PinSummary, User } from '../types/api';
+import { PinCategory, PinPickupMode, PinSummary, User } from '../types/api';
 import { PinDetailSheet } from './PinDetailSheet';
 import { QuickPublishSheet } from './QuickPublishSheet';
 
@@ -35,6 +35,7 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
 
   const [pins, setPins] = useState<PinSummary[]>([]);
   const [activeCategory, setActiveCategory] = useState<PinCategory | null>(null);
+  const [activePickupMode, setActivePickupMode] = useState<PinPickupMode | null>(null);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [pickingLocation, setPickingLocation] = useState(false);
@@ -45,6 +46,8 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
 
   const activeCategoryRef = useRef<PinCategory | null>(activeCategory);
   activeCategoryRef.current = activeCategory;
+  const activePickupModeRef = useRef<PinPickupMode | null>(activePickupMode);
+  activePickupModeRef.current = activePickupMode;
   const userCoordsRef = useRef<{ lat: number; lng: number } | null>(userCoords);
   userCoordsRef.current = userCoords;
 
@@ -82,6 +85,7 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
         lat: userCoordsRef.current?.lat,
         lng: userCoordsRef.current?.lng,
         category: activeCategoryRef.current ?? undefined,
+        pickupMode: activePickupModeRef.current ?? undefined,
       });
       setPins(results);
     } catch {
@@ -94,6 +98,7 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
     enabled: true,
     onCreated: (newPin) => {
       if (activeCategoryRef.current && newPin.category !== activeCategoryRef.current) return;
+      if (activePickupModeRef.current && newPin.pickupMode !== activePickupModeRef.current) return;
       setPins((prev) => {
         const exists = prev.some((p) => p.id === newPin.id);
         return exists ? prev.map((p) => (p.id === newPin.id ? newPin : p)) : [newPin, ...prev];
@@ -160,10 +165,10 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
     };
   }, [fetchVisiblePins]);
 
-  // Refresca cuando cambia el filtro de categoría
+  // Refresca cuando cambia el filtro de categoría o de modo
   useEffect(() => {
     void fetchVisiblePins();
-  }, [activeCategory, fetchVisiblePins]);
+  }, [activeCategory, activePickupMode, fetchVisiblePins]);
 
   // Redibuja los pines de Leaflet cada vez que cambia el estado `pins`
   useEffect(() => {
@@ -181,9 +186,13 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
           ? 'pin-mine'
           : 'pin-reserved';
 
+      const isHome = pin.pickupMode === 'domicilio';
+      const homeClass = isHome ? 'pin-home-mode' : '';
+      const miniIcon = isHome ? '<span class="pin-mode-mini">🏠</span>' : '';
+
       const icon = L.divIcon({
         className: 'custom-pin-wrapper',
-        html: `<div class="pin-bubble ${stateClass}">${CATEGORY_ICONS[pin.category]}</div>`,
+        html: `<div class="pin-bubble ${stateClass} ${homeClass}">${CATEGORY_ICONS[pin.category]}${miniIcon}</div>`,
         iconSize: [42, 42],
         iconAnchor: [21, 21],
       });
@@ -258,6 +267,35 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
           </div>
 
           <div className="top-actions">
+            {/* Selector rápido de filtro: Todo / Calle / En casa */}
+            <div className="mode-filter-bar">
+              <button
+                type="button"
+                className={`mode-filter-chip ${activePickupMode === null ? 'active' : ''}`}
+                onClick={() => setActivePickupMode(null)}
+              >
+                {t.filterAllModes}
+              </button>
+              <button
+                type="button"
+                className={`mode-filter-chip ${activePickupMode === 'calle' ? 'active' : ''}`}
+                onClick={() =>
+                  setActivePickupMode((curr) => (curr === 'calle' ? null : 'calle'))
+                }
+              >
+                🗑️ {t.filterStreet}
+              </button>
+              <button
+                type="button"
+                className={`mode-filter-chip ${activePickupMode === 'domicilio' ? 'active' : ''}`}
+                onClick={() =>
+                  setActivePickupMode((curr) => (curr === 'domicilio' ? null : 'domicilio'))
+                }
+              >
+                🏠 {t.filterHome}
+              </button>
+            </div>
+
             <button
               type="button"
               className="floating-chip"

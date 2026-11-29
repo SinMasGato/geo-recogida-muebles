@@ -1,4 +1,4 @@
-import { PinCategory } from '../types/api';
+import { PinCategory, PinPickupMode, TransportSize } from '../types/api';
 
 export type Locale =
   | 'es'
@@ -109,7 +109,41 @@ export interface TranslationDictionary {
   pinDeletedToast: string;
   close: string;
   categories: Record<PinCategory, string>;
+  pickupModeStreet: string;
+  pickupModeHome: string;
+  pickupModeStreetShort: string;
+  pickupModeHomeShort: string;
+  approximateLocationNotice: string;
+  homeLogisticsTitle: string;
+  floorLabel: string;
+  hasElevator: string;
+  isDisassembled: string;
+  needsHelpCarrying: string;
+  transportSizeLabel: string;
+  transportSizes: Record<TransportSize, string>;
+  dimensionsLabel: string;
+  dimensionsPlaceholder: string;
+  weightApproxLabel: string;
+  timeSlotsLabel: string;
+  timeSlotsPlaceholder: string;
+  filterAllModes: string;
+  filterStreet: string;
+  filterHome: string;
 }
+
+export const TRANSPORT_SIZE_LIST: TransportSize[] = [
+  'a_pie',
+  'coche',
+  'furgoneta',
+  'dos_personas',
+];
+
+export const TRANSPORT_SIZE_ICONS: Record<TransportSize, string> = {
+  a_pie: '🚶',
+  coche: '🚗',
+  furgoneta: '🚚',
+  dos_personas: '👥',
+};
 
 export const translations: Record<Locale, TranslationDictionary> = {
   es: {
@@ -175,6 +209,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Decoración',
       otros: 'Otros',
     },
+    pickupModeStreet: 'En la calle (junto al contenedor)',
+    pickupModeHome: 'En casa (recogida en domicilio)',
+    pickupModeStreetShort: 'Calle',
+    pickupModeHomeShort: 'En casa',
+    approximateLocationNotice:
+      'Ubicación aproximada por privacidad. La dirección exacta se mostrará al reservar.',
+    homeLogisticsTitle: 'Detalles de recogida en domicilio',
+    floorLabel: 'Piso / Planta (vacío = planta baja)',
+    hasElevator: 'Hay ascensor',
+    isDisassembled: 'Ya está desmontado',
+    needsHelpCarrying: 'Requiere ayuda para bajarlo',
+    transportSizeLabel: '¿Cómo se transporta?',
+    transportSizes: {
+      a_pie: 'A pie / carrito',
+      coche: 'Cabe en coche',
+      furgoneta: 'Furgoneta',
+      dos_personas: '2 personas mín.',
+    },
+    dimensionsLabel: 'Medidas (opcional)',
+    dimensionsPlaceholder: 'Ej. 180x90x80 cm',
+    weightApproxLabel: 'Peso aprox. (kg)',
+    timeSlotsLabel: 'Horario disponible',
+    timeSlotsPlaceholder: 'Ej. Tardes a partir de 18:00',
+    filterAllModes: 'Todo',
+    filterStreet: 'Calle',
+    filterHome: 'En casa',
   },
   ca: {
     appTitle: 'ReMueble',
@@ -239,6 +299,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Decoració',
       otros: 'Altres',
     },
+    pickupModeStreet: 'Al carrer (al costat del contenidor)',
+    pickupModeHome: 'A casa (recollida a domicili)',
+    pickupModeStreetShort: 'Carrer',
+    pickupModeHomeShort: 'A casa',
+    approximateLocationNotice:
+      'Ubicació aproximada per privacitat. L’adreça exacta es mostrarà en reservar.',
+    homeLogisticsTitle: 'Detalls de recollida a domicili',
+    floorLabel: 'Pis / Planta (buit = planta baixa)',
+    hasElevator: 'Hi ha ascensor',
+    isDisassembled: 'Ja està desmuntat',
+    needsHelpCarrying: 'Cal ajuda per baixar-lo',
+    transportSizeLabel: 'Com es transporta?',
+    transportSizes: {
+      a_pie: 'A peu / carretó',
+      coche: 'Cap en cotxe',
+      furgoneta: 'Furgoneta',
+      dos_personas: '2 persones mín.',
+    },
+    dimensionsLabel: 'Mides (opcional)',
+    dimensionsPlaceholder: 'Ex. 180x90x80 cm',
+    weightApproxLabel: 'Pes aprox. (kg)',
+    timeSlotsLabel: 'Horari disponible',
+    timeSlotsPlaceholder: 'Ex. Tardes a partir de les 18:00',
+    filterAllModes: 'Tot',
+    filterStreet: 'Carrer',
+    filterHome: 'A casa',
   },
   fr: {
     appTitle: 'ReMueble',
@@ -303,6 +389,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Décoration',
       otros: 'Autres',
     },
+    pickupModeStreet: 'Dans la rue (à côté de la benne)',
+    pickupModeHome: 'À domicile (retrait chez le particulier)',
+    pickupModeStreetShort: 'Rue',
+    pickupModeHomeShort: 'À domicile',
+    approximateLocationNotice:
+      'Emplacement approximatif pour préserver la vie privée. L’adresse exacte s’affiche lors de la réservation.',
+    homeLogisticsTitle: 'Détails du retrait à domicile',
+    floorLabel: 'Étage / Niveau (vide = rez-de-chaussée)',
+    hasElevator: 'Ascenseur disponible',
+    isDisassembled: 'Déjà démonté',
+    needsHelpCarrying: 'Besoin d’aide pour le porter',
+    transportSizeLabel: 'Comment le transporter ?',
+    transportSizes: {
+      a_pie: 'À pied / chariot',
+      coche: 'Entre dans une voiture',
+      furgoneta: 'Camionnette requise',
+      dos_personas: '2 personnes min.',
+    },
+    dimensionsLabel: 'Dimensions (optionnel)',
+    dimensionsPlaceholder: 'Ex. 180x90x80 cm',
+    weightApproxLabel: 'Poids approx. (kg)',
+    timeSlotsLabel: 'Créneaux disponibles',
+    timeSlotsPlaceholder: 'Ex. Soirées à partir de 18h',
+    filterAllModes: 'Tous',
+    filterStreet: 'Rue',
+    filterHome: 'À domicile',
   },
   ar: {
     appTitle: 'ReMueble',
@@ -367,6 +479,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'ديكور',
       otros: 'أخرى',
     },
+    pickupModeStreet: 'في الشارع (بجانب الحاوية)',
+    pickupModeHome: 'في المنزل (استلام من السكن)',
+    pickupModeStreetShort: 'شارع',
+    pickupModeHomeShort: 'في المنزل',
+    approximateLocationNotice:
+      'الموقع تقريبي لحماية الخصوصية. سيظهر العنوان الدقيق عند الحجز.',
+    homeLogisticsTitle: 'تفاصيل الاستلام من المنزل',
+    floorLabel: 'الطابق (فارغ = الطابق الأرضي)',
+    hasElevator: 'يوجد مصعد',
+    isDisassembled: 'تم تفكيكه بالفعل',
+    needsHelpCarrying: 'يحتاج مساعدة في الحمل',
+    transportSizeLabel: 'كيف يُنقل؟',
+    transportSizes: {
+      a_pie: 'مشياً / بعربة يدوية',
+      coche: 'يتسع في سيارة',
+      furgoneta: 'شاحنة صغيرة',
+      dos_personas: 'شخصان كحد أدنى',
+    },
+    dimensionsLabel: 'القياسات (اختياري)',
+    dimensionsPlaceholder: 'مثال: 180x90x80 سم',
+    weightApproxLabel: 'الوزن التقريبي (كغ)',
+    timeSlotsLabel: 'الأوقات المتاحة',
+    timeSlotsPlaceholder: 'مثال: مساءً بعد الساعة 18:00',
+    filterAllModes: 'الكل',
+    filterStreet: 'شارع',
+    filterHome: 'في المنزل',
   },
   ro: {
     appTitle: 'ReMueble',
@@ -431,6 +569,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Decorațiuni',
       otros: 'Altele',
     },
+    pickupModeStreet: 'Pe stradă (lângă container)',
+    pickupModeHome: 'Acasă (ridicare de la domiciliu)',
+    pickupModeStreetShort: 'Stradă',
+    pickupModeHomeShort: 'Acasă',
+    approximateLocationNotice:
+      'Locație aproximativă pentru confidențialitate. Adresa exactă va apărea la rezervare.',
+    homeLogisticsTitle: 'Detalii ridicare de la domiciliu',
+    floorLabel: 'Etaj (gol = parter)',
+    hasElevator: 'Există lift',
+    isDisassembled: 'Este deja demontat',
+    needsHelpCarrying: 'Necesită ajutor la coborâre',
+    transportSizeLabel: 'Cum se transportă?',
+    transportSizes: {
+      a_pie: 'Pe jos / cărucior',
+      coche: 'Încape în mașină',
+      furgoneta: 'Dubiță / Furgonetă',
+      dos_personas: 'Minim 2 persoane',
+    },
+    dimensionsLabel: 'Dimensiuni (opțional)',
+    dimensionsPlaceholder: 'Ex. 180x90x80 cm',
+    weightApproxLabel: 'Greutate aprox. (kg)',
+    timeSlotsLabel: 'Interval orar disponibil',
+    timeSlotsPlaceholder: 'Ex. După-amiaza după ora 18:00',
+    filterAllModes: 'Toate',
+    filterStreet: 'Stradă',
+    filterHome: 'Acasă',
   },
   en: {
     appTitle: 'ReMueble',
@@ -495,6 +659,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Decor',
       otros: 'Other',
     },
+    pickupModeStreet: 'On the street (by the container)',
+    pickupModeHome: 'At home (home pickup)',
+    pickupModeStreetShort: 'Street',
+    pickupModeHomeShort: 'At home',
+    approximateLocationNotice:
+      'Approximate location for privacy. The exact address is revealed upon reserving.',
+    homeLogisticsTitle: 'Home pickup details',
+    floorLabel: 'Floor / Level (empty = ground floor)',
+    hasElevator: 'Elevator available',
+    isDisassembled: 'Already disassembled',
+    needsHelpCarrying: 'Needs 2 people to carry',
+    transportSizeLabel: 'Transport requirements',
+    transportSizes: {
+      a_pie: 'On foot / cart',
+      coche: 'Fits in a car',
+      furgoneta: 'Van needed',
+      dos_personas: '2 people min.',
+    },
+    dimensionsLabel: 'Dimensions (optional)',
+    dimensionsPlaceholder: 'e.g. 180x90x80 cm',
+    weightApproxLabel: 'Approx. weight (kg)',
+    timeSlotsLabel: 'Available time slots',
+    timeSlotsPlaceholder: 'e.g. Evenings after 6:00 PM',
+    filterAllModes: 'All',
+    filterStreet: 'Street',
+    filterHome: 'At home',
   },
   ur: {
     appTitle: 'ReMueble',
@@ -559,6 +749,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'سجاوٹ',
       otros: 'دیگر',
     },
+    pickupModeStreet: 'سڑک پر (کوڑے دان کے پاس)',
+    pickupModeHome: 'گھر پر (گھر سے وصولی)',
+    pickupModeStreetShort: 'سڑک',
+    pickupModeHomeShort: 'گھر پر',
+    approximateLocationNotice:
+      'رازداری کے لیے تقریبی مقام۔ مکمل پتہ ریزرو کرنے پر ظاہر ہوگا۔',
+    homeLogisticsTitle: 'گھر سے وصولی کی تفصیلات',
+    floorLabel: 'منزل (خالی = گراؤنڈ فلور)',
+    hasElevator: 'لفٹ موجود ہے',
+    isDisassembled: 'پہلے سے کھلا ہوا ہے',
+    needsHelpCarrying: 'اٹھانے کے لیے مدد درکار ہے',
+    transportSizeLabel: 'کیسے لے جایا جائے؟',
+    transportSizes: {
+      a_pie: 'پیدل / ریڑھی',
+      coche: 'گاڑی میں آ جائے گا',
+      furgoneta: 'وین درکار ہے',
+      dos_personas: 'کم از کم 2 افراد',
+    },
+    dimensionsLabel: 'پیمائش (اختیاری)',
+    dimensionsPlaceholder: 'مثال: 180x90x80 سینٹی میٹر',
+    weightApproxLabel: 'تقریبی وزن (کلوگرام)',
+    timeSlotsLabel: 'دستیاب اوقات',
+    timeSlotsPlaceholder: 'مثال: شام 6:00 کے بعد',
+    filterAllModes: 'سب',
+    filterStreet: 'سڑک',
+    filterHome: 'گھر پر',
   },
   wo: {
     appTitle: 'ReMueble',
@@ -623,6 +839,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Rafetaay',
       otros: 'Yeneen',
     },
+    pickupModeStreet: 'Ci mbedd mi (ci wetu mbalit mi)',
+    pickupModeHome: 'Ci kër gi (jël ko ci kër gi)',
+    pickupModeStreetShort: 'Mbedd',
+    pickupModeHomeShort: 'Ci kër gi',
+    approximateLocationNotice:
+      'Bérab bu jege rekk ngir sutura. Bérab bu leer bi dina feeñ bu ñu ko jaglelee.',
+    homeLogisticsTitle: 'Lépp lu jëm ci jël ko ci kër gi',
+    floorLabel: 'Etaas (su amul dara = suuf)',
+    hasElevator: 'Asanseer am na',
+    isDisassembled: 'Tàcc nañu ko ba noppi',
+    needsHelpCarrying: 'Dafa laaj ndimbal ngir yenu ko',
+    transportSizeLabel: 'Nan lañu koy yóbboo?',
+    transportSizes: {
+      a_pie: 'Tank / sarjet',
+      coche: 'Dina dugg ci watiir',
+      furgoneta: 'Furgonet la laaj',
+      dos_personas: '2 nit mínimum',
+    },
+    dimensionsLabel: 'Dayoo (lu la neex)',
+    dimensionsPlaceholder: 'Misaal: 180x90x80 cm',
+    weightApproxLabel: 'Dismay (kg)',
+    timeSlotsLabel: 'Waxtu yu jàppandi',
+    timeSlotsPlaceholder: 'Misaal: Ngoon ci 18h',
+    filterAllModes: 'Yépp',
+    filterStreet: 'Mbedd',
+    filterHome: 'Ci kër gi',
   },
   uk: {
     appTitle: 'ReMueble',
@@ -687,6 +929,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Декор',
       otros: 'Інше',
     },
+    pickupModeStreet: 'На вулиці (біля контейнера)',
+    pickupModeHome: 'Вдома (самовивіз з помешкання)',
+    pickupModeStreetShort: 'Вулиця',
+    pickupModeHomeShort: 'Вдома',
+    approximateLocationNotice:
+      'Приблизне місце розташування для конфіденційності. Точна адреса з’явиться після бронювання.',
+    homeLogisticsTitle: 'Деталі самовивозу з дому',
+    floorLabel: 'Поверх (порожньо = перший поверх)',
+    hasElevator: 'Є ліфт',
+    isDisassembled: 'Вже розібрано',
+    needsHelpCarrying: 'Потрібна допомога, щоб винести',
+    transportSizeLabel: 'Як перевозити?',
+    transportSizes: {
+      a_pie: 'Пішки / візок',
+      coche: 'Поміститься в авто',
+      furgoneta: 'Потрібен бус / фургон',
+      dos_personas: 'Мінімум 2 людей',
+    },
+    dimensionsLabel: 'Розміри (необов’язково)',
+    dimensionsPlaceholder: 'Напр.: 180x90x80 см',
+    weightApproxLabel: 'Приблизна вага (кг)',
+    timeSlotsLabel: 'Зручний час',
+    timeSlotsPlaceholder: 'Напр.: увечері після 18:00',
+    filterAllModes: 'Усі',
+    filterStreet: 'Вулиця',
+    filterHome: 'Вдома',
   },
   bg: {
     appTitle: 'ReMueble',
@@ -751,6 +1019,32 @@ export const translations: Record<Locale, TranslationDictionary> = {
       decoracion: 'Декорация',
       otros: 'Други',
     },
+    pickupModeStreet: 'На улицата (до контейнера)',
+    pickupModeHome: 'Вкъщи (взимане от адрес)',
+    pickupModeStreetShort: 'Улица',
+    pickupModeHomeShort: 'Вкъщи',
+    approximateLocationNotice:
+      'Приблизително местоположение за поверителност. Точният адрес се показва при резервация.',
+    homeLogisticsTitle: 'Детайли за взимане от дома',
+    floorLabel: 'Етаж (празно = партер)',
+    hasElevator: 'Има асансьор',
+    isDisassembled: 'Вече е разглобено',
+    needsHelpCarrying: 'Нужна е помощ за сваляне',
+    transportSizeLabel: 'Как се транспортира?',
+    transportSizes: {
+      a_pie: 'Пеша / с количка',
+      coche: 'Влиза в кола',
+      furgoneta: 'Нужен е бус / ван',
+      dos_personas: 'Минимум 2 души',
+    },
+    dimensionsLabel: 'Размери (по избор)',
+    dimensionsPlaceholder: 'Напр. 180x90x80 см',
+    weightApproxLabel: 'Прибл. тегло (кг)',
+    timeSlotsLabel: 'Удобно време',
+    timeSlotsPlaceholder: 'Напр. вечер след 18:00 ч.',
+    filterAllModes: 'Всички',
+    filterStreet: 'Улица',
+    filterHome: 'Вкъщи',
   },
 };
 

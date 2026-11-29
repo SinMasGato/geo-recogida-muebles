@@ -1,4 +1,11 @@
-import { PinCategory, PinDetail, PinSummary, User } from '../types/api';
+import {
+  HomeLogistics,
+  PinCategory,
+  PinDetail,
+  PinPickupMode,
+  PinSummary,
+  User,
+} from '../types/api';
 
 let accessToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
@@ -189,6 +196,7 @@ export const api = {
     lat?: number;
     lng?: number;
     category?: PinCategory;
+    pickupMode?: PinPickupMode;
   }): Promise<PinSummary[]> {
     const qs = new URLSearchParams({
       minLat: String(params.minLat),
@@ -201,6 +209,7 @@ export const api = {
       qs.set('lng', String(params.lng));
     }
     if (params.category) qs.set('category', params.category);
+    if (params.pickupMode) qs.set('pickupMode', params.pickupMode);
 
     const res = await request<{ data: { pins: PinSummary[] } }>(`/api/pins?${qs.toString()}`);
     return res.data.pins;
@@ -211,6 +220,7 @@ export const api = {
     lng: number;
     radius?: number;
     category?: PinCategory;
+    pickupMode?: PinPickupMode;
   }): Promise<PinSummary[]> {
     const qs = new URLSearchParams({
       lat: String(params.lat),
@@ -218,6 +228,7 @@ export const api = {
     });
     if (params.radius) qs.set('radius', String(params.radius));
     if (params.category) qs.set('category', params.category);
+    if (params.pickupMode) qs.set('pickupMode', params.pickupMode);
 
     const res = await request<{ data: { pins: PinSummary[] } }>(`/api/pins?${qs.toString()}`);
     return res.data.pins;
@@ -235,6 +246,8 @@ export const api = {
     title?: string;
     description?: string;
     photoUrl?: string;
+    pickupMode?: PinPickupMode;
+    homeLogistics?: Partial<HomeLogistics>;
   }): Promise<PinSummary> {
     const res = await request<{ data: { pin: PinSummary } }>('/api/pins', {
       method: 'POST',
