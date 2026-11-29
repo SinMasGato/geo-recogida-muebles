@@ -261,4 +261,146 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
 
     await expect(fs.access(absolutePath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
+
+  it('permite publicar en modo domicilio con logística física y ofusca coordenadas para terceros', async () => {
+    const homeowner = await registerAndLogin('homeowner');
+    const neighbor = await registerAndLogin('neighbor');
+
+    const exactLat = 41.3855;
+    const exactLng = 2.1622;
+
+    const createRes = await api()
+      .post('/api/pins')
+      .set('Authorization', `Bearer ${homeowner.accessToken}`)
+      .send({
+        category: 'mesa',
+        title: 'Mesa de comedor de roble',
+        description: 'Impecable, se retira por mudanza',
+        lat: exactLat,
+        lng: exactLng,
+        pickupMode: 'domicilio',
+        homeLogistics: {
+          floorNumber: 3,
+          hasElevator: true,
+          isDisassembled: false,
+          needsHelpCarrying: true,
+          transportSize: 'dos_personas',
+          widthCm: 160,
+          heightCm: 75,
+          depthCm: 90,
+          dimensionsApprox: '160x75x90 cm',
+          weightApproxKg: 45,
+          timeSlots: 'Tardes de 18:00 a 20:30',
+        },
+      });
+
+    expect([200, 201]).toContain(createRes.status);
+    const pinId = extractPinId(createRes.body);
+    expect(pinId).toBeTruthy();
+
+    // 1. El propio creador consulta el pin: ve coordenadas exactas e isLocationApproximate: false
+    const ownerDetail = await api()
+      .get(`/api/pins/${pinId}`)
+      .set('Authorization', `Bearer ${homeowner.accessToken}`);
+    expect(ownerDetail.status).toBe(200);
+    expect(ownerDetail.body.data.pickupMode).toBe('domicilio');
+    expect(ownerDetail.body.data.isLocationApproximate).toBe(false);
+    expect(ownerDetail.body.data.lat).toBeCloseTo(exactLat, 4);
+    expect(ownerDetail.body.data.lng).toBeCloseTo(exactLng, 4);
+    expect(ownerDetail.body.data.homeLogistics?.floorNumber).toBe(3);
+    expect(ownerDetail.body.data.homeLogistics?.transportSize).toBe('dos_personas');
+
+    // 2. Un tercero consulta el pin sin reservarlo: ve ubicación aproximada y coordenadas desplazadas
+    const neighborDetail = await api()
+      .get(`/api/pins/${pinId}`)
+      .set('Authorization', `Bearer ${neighbor.accessToken}`);
+    expect(neighborDetail.status).toBe(200);
+    expect(neighborDetail.body.data.isLocationApproximate).toBe(true);
+    const diffLat = Math.abs(neighborDetail.body.data.lat - exactLat);
+    const diffLng = Math.abs(neighborDetail.body.data.lng - exactLng);
+    expect(diffLat > 0.0001 || diffLng > 0.0001).toBe(true);
+  });
+
+  it('revela la ubicación exacta de un pin en domicilio únicamente tras reservarlo', async () => {
+    const author = await registerAndLogin('home-author');
+    const reserver = await registerAndLogin('home-reserver');
+
+    const exactLat = 41.39;
+    const exactLng = 2.165;
+
+    const createRes = await api()
+      .post('/api/pins')
+      .set('Authorization', `Bearer ${author.accessToken}`)
+      .send({
+        category: 'armario',
+        title: 'Armario ropero',
+        lat: exactLat,
+        lng: exactLng,
+        pickupMode: 'domicilio',
+        homeLogistics: {
+          transportSize: 'furgoneta',
+          hasElevator: false,
+          isDisassembled: true,
+          needsHelpCarrying: false,
+        },
+      });
+
+    expect([200, 201]).toContain(createRes.status);
+    const pinId = extractPinId(createRes.body)!;
+
+    // Antes de reservar: aproximado
+    const preReserve = await api()
+      .get(`/api/pins/${pinId}`)
+      .set('Authorization', `Bearer ${reserver.accessToken}`);
+    expect(preReserve.body.data.isLocationApproximate).toBe(true);
+
+    // Reservar
+    const reserveRes = await api()
+      .post(`/api/pins/${pinId}/reserve`)
+      .set('Authorization', `Bearer ${reserver.accessToken}`);
+    expect(reserveRes.status).toBe(200);
+
+    // Tras reservar: coordenadas exactas reveladas
+    const postReserve = await api()
+      .get(`/api/pins/${pinId}`)
+      .set('Authorization', `Bearer ${reserver.accessToken}`);
+    expect(postReserve.status).toBe(200);
+    expect(postReserve.body.data.isLocationApproximate).toBe(false);
+    expect(postReserve.body.data.lat).toBeCloseTo(exactLat, 4);
+    expect(postReserve.body.data.lng).toBeCloseTo(exactLng, 4);
+  });
+
+  it('valida el esquema Zod rechazando modo domicilio sin logística o con dimensiones inválidas', async () => {
+    const user = await registerAndLogin('schema-val');
+
+    // 1. Falta homeLogistics cuando pickupMode = 'domicilio'
+    const missingLogistics = await api()
+      .post('/api/pins')
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .send({
+        category: 'mesa',
+        title: 'Mesa',
+        lat: 41.38,
+        lng: 2.16,
+        pickupMode: 'domicilio',
+      });
+    expect(missingLogistics.status).toBe(400);
+
+    // 2. Dimensiones negativas o fuera de rango
+    const invalidDims = await api()
+      .post('/api/pins')
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .send({
+        category: 'mesa',
+        title: 'Mesa',
+        lat: 41.38,
+        lng: 2.16,
+        pickupMode: 'domicilio',
+        homeLogistics: {
+          transportSize: 'coche',
+          widthCm: -50,
+        },
+      });
+    expect(invalidDims.status).toBe(400);
+  });
 });
