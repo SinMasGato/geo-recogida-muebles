@@ -80,8 +80,8 @@ const EFFECTIVE_LAT_SQL = (userParamIdx?: number) => `
   ROUND(
     CASE
       WHEN p.pickup_mode = 'calle' THEN ST_Y(p.location::geometry)
-      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx} THEN ST_Y(p.location::geometry)` : ''}
-      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_Y(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx}::uuid THEN ST_Y(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx}::uuid AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_Y(p.location::geometry)` : ''}
       ELSE ST_Y(COALESCE(p.public_location, p.location)::geometry)
     END::numeric, 5
   )::float8
@@ -91,8 +91,8 @@ const EFFECTIVE_LNG_SQL = (userParamIdx?: number) => `
   ROUND(
     CASE
       WHEN p.pickup_mode = 'calle' THEN ST_X(p.location::geometry)
-      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx} THEN ST_X(p.location::geometry)` : ''}
-      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_X(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.created_by = $${userParamIdx}::uuid THEN ST_X(p.location::geometry)` : ''}
+      ${userParamIdx ? `WHEN p.reserved_by = $${userParamIdx}::uuid AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()) THEN ST_X(p.location::geometry)` : ''}
       ELSE ST_X(COALESCE(p.public_location, p.location)::geometry)
     END::numeric, 5
   )::float8
@@ -101,7 +101,7 @@ const EFFECTIVE_LNG_SQL = (userParamIdx?: number) => `
 const IS_APPROXIMATE_SQL = (userParamIdx?: number) => `
   CASE
     WHEN p.pickup_mode = 'domicilio' AND NOT (
-      ${userParamIdx ? `p.created_by = $${userParamIdx} OR (p.reserved_by = $${userParamIdx} AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()))` : 'FALSE'}
+      ${userParamIdx ? `p.created_by = $${userParamIdx}::uuid OR (p.reserved_by = $${userParamIdx}::uuid AND p.status = 'reservado' AND (p.reservation_expires_at IS NULL OR p.reservation_expires_at > NOW()))` : 'FALSE'}
     ) THEN TRUE
     ELSE FALSE
   END
@@ -167,11 +167,11 @@ export const pinsRepository = {
            $5,
            ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
            CASE
-             WHEN $5 = 'domicilio'::pin_pickup_mode THEN
+             WHEN $5::text = 'domicilio' THEN
                ST_Project(
                  ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography,
-                 80 + abs(hashtext($1 || $2) % 40),
-                 radians(abs(hashtext($1 || $2 || 'az') % 360))
+                 (80 + abs(hashtext($1::text || $2::text) % 40))::float8,
+                 radians((abs(hashtext($1::text || $2::text || 'az') % 360))::float8)
                )
              ELSE NULL
            END,
