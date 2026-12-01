@@ -1,4 +1,4 @@
-import fs from 'fs/promises';
+﻿import fs from 'fs/promises';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api, closeTestPool, resetTestData } from './helpers';
@@ -40,7 +40,7 @@ function extractPinsList(body: any): Array<{ id: string }> {
   return Array.isArray(list) ? list : [];
 }
 
-describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
+describe('IntegraciÃ³n Backend: Auth, PostGIS y Reserva AtÃ³mica', () => {
   beforeAll(async () => {
     await resetTestData(PREFIX);
   });
@@ -52,7 +52,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
   afterAll(async () => {
     await resetTestData(PREFIX);
     // Los tests de media suben binarios de prueba: limpiamos solo los
-    // directorios de los usuarios que creó esta suite.
+    // directorios de los usuarios que creÃ³ esta suite.
     const uploadsRoot = path.resolve(process.cwd(), 'uploads', 'pins');
     for (const userId of uploadedByTestUserIds) {
       await fs.rm(path.join(uploadsRoot, userId), { recursive: true, force: true });
@@ -65,7 +65,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     expect(res.status).toBe(200);
   });
 
-  it('rota el refresh token y detecta reutilización de token revocado', async () => {
+  it('rota el refresh token y detecta reutilizaciÃ³n de token revocado', async () => {
     const user = await registerAndLogin('auth');
 
     const firstRefresh = await api()
@@ -81,7 +81,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       ? rotatedCookies.join('; ')
       : (rotatedCookies ?? '');
 
-    // Reutilizar el refresh token anterior debe ser rechazado por la rotación/detección
+    // Reutilizar el refresh token anterior debe ser rechazado por la rotaciÃ³n/detecciÃ³n
     const reuseAttempt = await api()
       .post('/api/auth/refresh')
       .set('Cookie', user.cookieHeader);
@@ -90,10 +90,10 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     expect(rotatedCookieHeader).toBeTruthy();
   });
 
-  it('crea un pin en Barcelona y lo encuentra en búsqueda por radio y bbox PostGIS', async () => {
+  it('crea un pin en Barcelona y lo encuentra en bÃºsqueda por radio y bbox PostGIS', async () => {
     const user = await registerAndLogin('geo');
 
-    // Coordenadas cerca de Plaça Catalunya / Eixample, Barcelona
+    // Coordenadas cerca de PlaÃ§a Catalunya / Eixample, Barcelona
     const createRes = await api()
       .post('/api/pins')
       .set('Authorization', `Bearer ${user.accessToken}`)
@@ -105,11 +105,11 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
         lng: 2.1699,
       });
 
-    expect([200, 201], `Crear pin falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
+    expect([200, 201], `Crear pin fallÃ³: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const createdId = extractPinId(createRes.body);
     expect(createdId).toBeTruthy();
 
-    // Búsqueda por radio de 500 m
+    // BÃºsqueda por radio de 500 m
     const radiusRes = await api()
       .get('/api/pins')
       .set('Authorization', `Bearer ${user.accessToken}`)
@@ -119,7 +119,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     const itemsRadius = extractPinsList(radiusRes.body);
     expect(itemsRadius.some((p) => p.id === createdId)).toBe(true);
 
-    // Búsqueda por bbox que incluye el punto
+    // BÃºsqueda por bbox que incluye el punto
     const bboxRes = await api()
       .get('/api/pins')
       .set('Authorization', `Bearer ${user.accessToken}`)
@@ -140,12 +140,12 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       .set('Authorization', `Bearer ${author.accessToken}`)
       .send({
         category: 'sofa',
-        title: 'Sofá de dos plazas',
+        title: 'SofÃ¡ de dos plazas',
         lat: 41.3917,
         lng: 2.1649,
       });
 
-    expect([200, 201], `Crear pin autor falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
+    expect([200, 201], `Crear pin autor fallÃ³: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body);
     expect(pinId).toBeTruthy();
 
@@ -162,7 +162,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     expect(statuses[1]).toBe(409);
 
   });
-  it('sube una imagen PNG válida mediante storageProvider y rechaza archivos falsos (Magic Bytes)', async () => {
+  it('sube una imagen PNG vÃ¡lida mediante storageProvider y rechaza archivos falsos (Magic Bytes)', async () => {
     const user = await registerAndLogin('media');
 
     // Cabecera binaria real de un PNG (16 bytes: firma PNG + inicio de chunk IHDR)
@@ -171,7 +171,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
     ]);
 
-    // 1. Solicitar URL prefirmada para imagen válida
+    // 1. Solicitar URL prefirmada para imagen vÃ¡lida
     const presignRes = await api()
       .post('/api/media/presign')
       .set('Authorization', `Bearer ${user.accessToken}`)
@@ -190,7 +190,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     // Extraemos solo la ruta (/api/media/upload/:token) para enviarla con Supertest
     const uploadPath = new URL(uploadUrl).pathname;
 
-    // 2. Subir el binario válido
+    // 2. Subir el binario vÃ¡lido
     const uploadRes = await api()
       .put(uploadPath)
       .set('Content-Type', 'image/png')
@@ -251,7 +251,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
       .post('/api/pins')
       .set('Authorization', `Bearer ${user.accessToken}`)
       .send({ category: 'silla', lat: 41.39, lng: 2.17, photoUrl });
-    expect([200, 201], `Crear pin con foto falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
+    expect([200, 201], `Crear pin con foto fallÃ³: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body)!;
 
     await api()
@@ -262,7 +262,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     await expect(fs.access(absolutePath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('permite publicar en modo domicilio con logística física y ofusca coordenadas para terceros', async () => {
+  it('permite publicar en modo domicilio con logÃ­stica fÃ­sica y ofusca coordenadas para terceros', async () => {
     const homeowner = await registerAndLogin('homeowner');
     const neighbor = await registerAndLogin('neighbor');
 
@@ -294,7 +294,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
         },
       });
 
-    expect([200, 201], `Crear pin domicilio falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
+    expect([200, 201], `Crear pin domicilio fallÃ³: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body);
     expect(pinId).toBeTruthy();
 
@@ -311,7 +311,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     expect(ownerPin.homeLogistics?.floorNumber).toBe(3);
     expect(ownerPin.homeLogistics?.transportSize).toBe('dos_personas');
 
-    // 2. Un tercero consulta el pin sin reservarlo: ve ubicación aproximada y coordenadas desplazadas
+    // 2. Un tercero consulta el pin sin reservarlo: ve ubicaciÃ³n aproximada y coordenadas desplazadas
     const neighborDetail = await api()
       .get(`/api/pins/${pinId}`)
       .set('Authorization', `Bearer ${neighbor.accessToken}`);
@@ -323,7 +323,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     expect(diffLat > 0.0001 || diffLng > 0.0001).toBe(true);
   });
 
-  it('revela la ubicación exacta de un pin en domicilio únicamente tras reservarlo', async () => {
+  it('revela la ubicaciÃ³n exacta de un pin en domicilio Ãºnicamente tras reservarlo', async () => {
     const author = await registerAndLogin('home-author');
     const reserver = await registerAndLogin('home-reserver');
 
@@ -347,7 +347,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
         },
       });
 
-    expect([200, 201], `Crear pin armario falló: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
+    expect([200, 201], `Crear pin armario fallÃ³: ${JSON.stringify(createRes.body)}`).toContain(createRes.status);
     const pinId = extractPinId(createRes.body)!;
 
     // Antes de reservar: aproximado
@@ -372,7 +372,7 @@ describe('Integración Backend: Auth, PostGIS y Reserva Atómica', () => {
     expect(postReserve.body.data.pin.lng).toBeCloseTo(exactLng, 4);
   });
 
-  it('valida el esquema Zod rechazando modo domicilio sin logística o con dimensiones inválidas', async () => {
+  it('valida el esquema Zod rechazando modo domicilio sin logÃ­stica o con dimensiones invÃ¡lidas', async () => {
     const user = await registerAndLogin('schema-val');
 
     // 1. Falta homeLogistics cuando pickupMode = 'domicilio'
