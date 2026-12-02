@@ -6,37 +6,43 @@ describe('auth.schema', () => {
     it('valida y normaliza un registro correcto', () => {
       const parsed = registerSchema.parse({
         email: '  Usuario@Ejemplo.COM ',
-        password: 'Password123',
+        password: 'Password123!',
         displayName: '  Ana Pérez  ',
       });
 
       expect(parsed).toEqual({
         email: 'usuario@ejemplo.com',
-        password: 'Password123',
+        password: 'Password123!',
         displayName: 'Ana Pérez',
       });
     });
 
-    it('rechaza contraseñas sin mayúscula o número', () => {
+    it('rechaza contraseñas sin mayúscula, número o carácter especial', () => {
       const noUpper = registerSchema.safeParse({
         email: 'ana@ejemplo.com',
-        password: 'password123',
+        password: 'password123!',
         displayName: 'Ana',
       });
       const noNumber = registerSchema.safeParse({
         email: 'ana@ejemplo.com',
-        password: 'PasswordSinNumero',
+        password: 'PasswordSinNumero!',
+        displayName: 'Ana',
+      });
+      const noSpecial = registerSchema.safeParse({
+        email: 'ana@ejemplo.com',
+        password: 'Password123',
         displayName: 'Ana',
       });
 
       expect(noUpper.success).toBe(false);
       expect(noNumber.success).toBe(false);
+      expect(noSpecial.success).toBe(false);
     });
 
     it('rechaza campos extra por .strict()', () => {
       const result = registerSchema.safeParse({
         email: 'ana@ejemplo.com',
-        password: 'Password123',
+        password: 'Password123!',
         displayName: 'Ana',
         role: 'admin',
       });
