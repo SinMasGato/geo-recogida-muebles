@@ -9,8 +9,8 @@ const REFRESH_COOKIE_NAME = 'geo_refresh_token';
 function getBaseCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+    sameSite: env.COOKIE_SAME_SITE,
     path: '/api/auth',
   };
 }

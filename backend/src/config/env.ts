@@ -9,7 +9,25 @@ dotenv.config();
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  CORS_ORIGIN: z.string().url().default('http://localhost:5173'),
+  CORS_ORIGIN: z
+    .string()
+    .min(1)
+    .default('http://localhost:5173')
+    .refine(
+      (value) =>
+        value.split(',').every((origin) => {
+          try {
+            new URL(origin.trim());
+            return true;
+          } catch {
+            return false;
+          }
+        }),
+      { message: 'CORS_ORIGIN debe contener URLs válidas separadas por comas' },
+    ),
+  // Con 'none' el navegador exige cookies Secure; el controlador fuerza
+  // secure=true automáticamente en ese caso, también en desarrollo/test.
+  COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('strict'),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 
   DB_HOST: z.string().min(1),
