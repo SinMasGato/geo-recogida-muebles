@@ -171,6 +171,14 @@ export const pinsService = {
     return mapPinDetail(pin);
   },
 
+  async getMyPins(user: AuthUserPayload) {
+    const { published, reserved } = await pinsRepository.findMine(user.id);
+    return {
+      published: published.map(mapPinSummary),
+      reserved: reserved.map(mapPinSummary),
+    };
+  },
+
   async reservePin(user: AuthUserPayload, pinId: string, ip?: string) {
     const outcome = await pinsRepository.reserveAtomic({
       pinId,

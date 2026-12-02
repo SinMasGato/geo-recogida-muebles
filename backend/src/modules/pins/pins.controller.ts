@@ -30,8 +30,18 @@ export const pinsController = {
     }
   },
 
-  async detail(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async mine(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!req.user) throw new AppError('No autenticado', 401);
+      const result = await pinsService.getMyPins(req.user);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(200).json({ status: 'success', data: result });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async detail(req: Request, res: Response, next: NextFunction): Promise<void> {    try {
       const { id } = pinIdParamSchema.parse(req.params);
       const pin = await pinsService.getPinDetail(id, req.user?.id);
       res.setHeader('Cache-Control', 'private, no-store');
