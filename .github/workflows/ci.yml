@@ -64,8 +64,13 @@ jobs:
       - name: Build TypeScript
         run: npm run build
 
+      - name: Run ESLint
+        run: npm run lint
+
       - name: Run integration tests
         run: npm test
+        env:
+          RUN_INTEGRATION_TESTS: 'true'
 
   frontend:
     name: Frontend Typecheck & Build
@@ -89,6 +94,12 @@ jobs:
 
       - name: TypeScript typecheck
         run: npm run typecheck
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Build production bundle
         run: npm run build
