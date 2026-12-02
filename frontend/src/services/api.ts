@@ -239,6 +239,13 @@ export const api = {
     return res.data.pin;
   },
 
+  async getMyPins(): Promise<{ published: PinSummary[]; reserved: PinSummary[] }> {
+    const res = await request<{
+      data: { published: PinSummary[]; reserved: PinSummary[] };
+    }>('/api/pins/mine');
+    return res.data;
+  },
+
   async createPin(payload: {
     lat: number;
     lng: number;

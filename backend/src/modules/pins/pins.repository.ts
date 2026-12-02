@@ -410,6 +410,56 @@ export const pinsRepository = {
     return res.rows;
   },
 
+  async findMine(
+    userId: string
+  ): Promise<{ published: PinSummaryRow[]; reserved: PinSummaryRow[] }> {
+    // $1 es siempre el usuario actual: las coordenadas reales se desvelan
+    // para sus propias publicaciones y para las reservas activas.
+    const mineSelect = `
+      SELECT
+        p.id,
+        p.title,
+        p.category,
+        p.pickup_mode,
+        ${EFFECTIVE_STATUS_SQL} AS status,
+        ${EFFECTIVE_LAT_SQL(1)} AS lat,
+        ${EFFECTIVE_LNG_SQL(1)} AS lng,
+        ${IS_APPROXIMATE_SQL(1)} AS is_location_approximate,
+        p.photo_url,
+        NULL::float8 AS distance_meters,
+        p.created_by,
+        ${EFFECTIVE_RESERVED_BY_SQL} AS reserved_by,
+        ${EFFECTIVE_RES_EXPIRES_SQL} AS reservation_expires_at,
+        p.expires_at,
+        p.created_at
+      FROM pins p
+    `;
+
+    const [published, reserved] = await Promise.all([
+      query<PinSummaryRow>(
+        `${mineSelect}
+         WHERE p.created_by = $1
+           AND p.status <> 'expirado'
+           AND p.expires_at > NOW()
+         ORDER BY p.created_at DESC
+         LIMIT 100`,
+        [userId]
+      ),
+      query<PinSummaryRow>(
+        `${mineSelect}
+         WHERE p.reserved_by = $1
+           AND p.status = 'reservado'
+           AND p.reservation_expires_at > NOW()
+           AND p.expires_at > NOW()
+         ORDER BY p.created_at DESC
+         LIMIT 100`,
+        [userId]
+      ),
+    ]);
+
+    return { published: published.rows, reserved: reserved.rows };
+  },
+
   async findById(pinId: string, currentUserId?: string): Promise<PinDetailRow | null> {
     const values: unknown[] = [pinId];
     let userIdx: number | undefined;

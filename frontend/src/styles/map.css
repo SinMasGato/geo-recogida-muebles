@@ -715,3 +715,85 @@
   color: var(--text);
   font-weight: 700;
 }
+
+/* --- Mis pines / Mis reservas --- */
+.my-pins-bar {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.my-pins-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.my-pins-tabs .mode-filter-chip {
+  box-shadow: none;
+  border-color: #e2e8f0;
+}
+
+.my-pins-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.my-pins-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+  background: var(--surface-muted);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.my-pins-emoji {
+  font-size: 22px;
+}
+
+.my-pins-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.my-pins-info strong {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.my-pins-info small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.my-pins-chevron {
+  color: var(--text-muted);
+  font-size: 20px;
+}
+
+.my-pins-status {
+  margin: 12px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.my-pins-status-error {
+  color: var(--danger);
+}

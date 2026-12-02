@@ -9,6 +9,8 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', pinsController.search);
+// Antes de '/:id' para que 'mine' no se interprete como UUID.
+router.get('/mine', pinsController.mine);
 router.get('/:id', pinsController.detail);
 
 // Acciones de escritura protegidas por userWriteLimiter (CGNAT-safe)

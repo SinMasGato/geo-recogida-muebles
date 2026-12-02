@@ -11,6 +11,7 @@ import { usePinEvents } from '../hooks/usePinEvents';
 import { api } from '../services/api';
 import { PinCategory, PinPickupMode, PinSummary, User } from '../types/api';
 import { PinDetailSheet } from './PinDetailSheet';
+import { MyPinsFilter, MyPinsPanel } from './MyPinsPanel';
 import { QuickPublishSheet } from './QuickPublishSheet';
 
 interface MapViewProps {
@@ -43,6 +44,13 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
   const [zoomWarning, setZoomWarning] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
+  const [myPinsFilter, setMyPinsFilter] = useState<MyPinsFilter>('all');
+  const [myPins, setMyPins] = useState<{ published: PinSummary[]; reserved: PinSummary[] }>({
+    published: [],
+    reserved: [],
+  });
+  const [myPinsLoading, setMyPinsLoading] = useState(false);
+  const [myPinsError, setMyPinsError] = useState(false);
 
   const activeCategoryRef = useRef<PinCategory | null>(activeCategory);
   activeCategoryRef.current = activeCategory;
@@ -170,6 +178,28 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
     void fetchVisiblePins();
   }, [activeCategory, activePickupMode, fetchVisiblePins]);
 
+  // Carga "Mis pines" solo cuando se abre una de sus pestañas
+  useEffect(() => {
+    if (myPinsFilter === 'all') return;
+
+    let active = true;
+    api
+      .getMyPins()
+      .then((data) => {
+        if (active) setMyPins(data);
+      })
+      .catch(() => {
+        if (active) setMyPinsError(true);
+      })
+      .finally(() => {
+        if (active) setMyPinsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [myPinsFilter]);
+
   // Redibuja los pines de Leaflet cada vez que cambia el estado `pins`
   useEffect(() => {
     const layer = markersLayerRef.current;
@@ -252,6 +282,20 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
     });
   };
 
+  const changeMyPinsFilter = (next: MyPinsFilter) => {
+    setMyPinsError(false);
+    if (next !== 'all') setMyPinsLoading(true);
+    setMyPinsFilter(next);
+  };
+
+  const handleMyPinSelect = (pin: PinSummary) => {
+    if (pickingLocation) return;
+    setMyPinsFilter('all');
+    setPins((prev) => (prev.some((p) => p.id === pin.id) ? prev : [pin, ...prev]));
+    setSelectedPinId(pin.id);
+    mapRef.current?.flyTo([pin.lat, pin.lng], 16, { duration: 0.6 });
+  };
+
   const selectedPin = pins.find((p) => p.id === selectedPinId) ?? null;
 
   return (
@@ -312,6 +356,31 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
               🚪 {t.logout}
             </button>
           </div>
+        </div>
+
+        {/* Acceso rápido: Todos / Mis publicaciones / Mis reservas */}
+        <div className="mode-filter-bar my-pins-bar">
+          <button
+            type="button"
+            className={`mode-filter-chip ${myPinsFilter === 'all' ? 'active' : ''}`}
+            onClick={() => changeMyPinsFilter('all')}
+          >
+            🗺️ {t.myPinsAll}
+          </button>
+          <button
+            type="button"
+            className={`mode-filter-chip ${myPinsFilter === 'published' ? 'active' : ''}`}
+            onClick={() => changeMyPinsFilter('published')}
+          >
+            📌 {t.myPinsPublished}
+          </button>
+          <button
+            type="button"
+            className={`mode-filter-chip ${myPinsFilter === 'reserved' ? 'active' : ''}`}
+            onClick={() => changeMyPinsFilter('reserved')}
+          >
+            ✅ {t.myPinsReservations}
+          </button>
         </div>
 
         {langMenuOpen && (
@@ -417,6 +486,21 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
             ＋ {t.quickPublish}
           </button>
         </div>
+      )}
+
+      {/* Bottom Sheet: Mis pines y reservas */}
+      {myPinsFilter !== 'all' && (
+        <MyPinsPanel
+          locale={locale}
+          filter={myPinsFilter}
+          published={myPins.published}
+          reserved={myPins.reserved}
+          loading={myPinsLoading}
+          error={myPinsError}
+          onFilterChange={changeMyPinsFilter}
+          onSelect={handleMyPinSelect}
+          onClose={() => changeMyPinsFilter('all')}
+        />
       )}
 
       {/* Bottom Sheet: Detalle del mueble */}
