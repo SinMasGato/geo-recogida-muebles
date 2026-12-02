@@ -7,6 +7,15 @@ interface AuthScreenProps {
   onLocaleChange: (loc: Locale) => void;
 }
 
+function isPasswordValid(password: string): boolean {
+  return (
+    password.length >= 8 &&
+    /[A-Z]/.test(password) &&
+    /\d/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  );
+}
+
 export function AuthScreen({ locale, onLocaleChange }: AuthScreenProps) {
   const t = translations[locale];
   const { login, register } = useAuth();
@@ -21,6 +30,10 @@ export function AuthScreen({ locale, onLocaleChange }: AuthScreenProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (mode === 'register' && !isPasswordValid(password)) {
+      setError(t.passwordHint);
+      return;
+    }
     setSubmitting(true);
     try {
       if (mode === 'login') {
