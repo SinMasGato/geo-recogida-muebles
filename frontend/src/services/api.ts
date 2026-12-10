@@ -177,10 +177,9 @@ export const api = {
 
     const parsedUrl = new URL(presign.data.uploadUrl);
     const isLocalBackendUpload = parsedUrl.pathname.startsWith('/api/media/');
-    const uploadTarget =
-      import.meta.env.DEV && isLocalBackendUpload
-        ? `${parsedUrl.pathname}${parsedUrl.search}`
-        : presign.data.uploadUrl;
+    const uploadTarget = isLocalBackendUpload
+      ? `${parsedUrl.pathname}${parsedUrl.search}`
+      : presign.data.uploadUrl;
 
     const putRes = await fetch(uploadTarget, {
       method: 'PUT',
