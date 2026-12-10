@@ -9,6 +9,7 @@ dotenv.config();
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  HOST: z.string().min(1).default('127.0.0.1'),
   CORS_ORIGIN: z
     .string()
     .min(1)

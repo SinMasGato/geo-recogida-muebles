@@ -9,7 +9,7 @@ async function bootstrap(): Promise<void> {
     await verifyDatabaseConnection();
     cleanupWorker.start();
 
-    const server = app.listen(env.PORT, () => {
+    const server = app.listen(env.PORT, env.HOST, () => {
       console.log(`🚀 Servidor API escuchando en http://localhost:${env.PORT}`);
     });
 
