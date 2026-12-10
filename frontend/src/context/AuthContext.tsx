@@ -30,6 +30,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser(null);
+    };
+    window.addEventListener('auth:expired', handleExpired);
+    return () => {
+      window.removeEventListener('auth:expired', handleExpired);
+    };
+  }, []);
 
   const login = async (email: string, password: string) => {
     const logged = await api.login(email, password);
