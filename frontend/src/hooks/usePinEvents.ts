@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../services/api';
+import { api, API_BASE, ApiClientError } from '../services/api';
 import { PinSummary } from '../types/api';
 
 interface UsePinEventsOptions {
@@ -44,6 +44,15 @@ export function usePinEvents({
       }
     };
 
+    const scheduleReconnect = () => {
+      if (cancelled) return;
+      const jitter = Math.floor(Math.random() * 1000);
+      reconnectTimer = window.setTimeout(() => {
+        void connect();
+      }, retryDelayMs + jitter);
+      retryDelayMs = Math.min(retryDelayMs * 2, 20000);
+    };
+
     const connect = async () => {
       if (cancelled) return;
       cleanupSource();
@@ -52,7 +61,9 @@ export function usePinEvents({
         const { ticket } = await api.getSseTicket();
         if (cancelled) return;
 
-        const es = new EventSource(`/api/events/stream?ticket=${encodeURIComponent(ticket)}`);
+        const es = new EventSource(
+          `${API_BASE}/api/events/stream?ticket=${encodeURIComponent(ticket)}`
+        );
         source = es;
 
         es.addEventListener('connected', () => {
@@ -91,21 +102,14 @@ export function usePinEvents({
           setConnected(false);
           es.close();
           source = null;
-          if (!cancelled) {
-            reconnectTimer = window.setTimeout(() => {
-              void connect();
-            }, retryDelayMs);
-            retryDelayMs = Math.min(retryDelayMs * 2, 20000);
-          }
+          scheduleReconnect();
         };
-      } catch {
+      } catch (err) {
         setConnected(false);
-        if (!cancelled) {
-          reconnectTimer = window.setTimeout(() => {
-            void connect();
-          }, retryDelayMs);
-          retryDelayMs = Math.min(retryDelayMs * 2, 20000);
+        if (err instanceof ApiClientError && err.status === 401) {
+          return;
         }
+        scheduleReconnect();
       }
     };
 

@@ -7,9 +7,9 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-geo_muebles}
       POSTGRES_USER: ${DB_USER:-geo_app}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme_dev_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en tu archivo .env}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - postgis_data:/var/lib/postgresql/data
       - ./backend/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro

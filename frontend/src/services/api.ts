@@ -6,6 +6,7 @@ import {
   PinSummary,
   User,
 } from '../types/api';
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 let accessToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
@@ -40,17 +41,18 @@ export class ApiClientError extends Error {
   }
 }
 
-async function performSilentRefresh(): Promise<boolean> {
+async function performSilentRefresh(notifyOnFailure = false): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
 
   refreshInFlight = (async () => {
     try {
-      const res = await fetch('/api/auth/refresh', {
+      const res = await fetch(`${API_BASE}/api/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
       });
       if (!res.ok) {
         accessToken = null;
+        if (notifyOnFailure) window.dispatchEvent(new CustomEvent('auth:expired'));
         return false;
       }
       const json = await res.json();
@@ -58,6 +60,7 @@ async function performSilentRefresh(): Promise<boolean> {
       return true;
     } catch {
       accessToken = null;
+      if (notifyOnFailure) window.dispatchEvent(new CustomEvent('auth:expired'));
       return false;
     } finally {
       refreshInFlight = null;
@@ -66,6 +69,8 @@ async function performSilentRefresh(): Promise<boolean> {
 
   return refreshInFlight;
 }
+
+
 
 async function request<T>(
   path: string,
@@ -80,14 +85,14 @@ async function request<T>(
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
-  const res = await fetch(path, {
+const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
     credentials: 'include',
   });
 
   if (res.status === 401 && retryOnUnauthorized && !path.startsWith('/api/auth/')) {
-    const refreshed = await performSilentRefresh();
+    const refreshed = await performSilentRefresh(true);
     if (refreshed) {
       return request<T>(path, options, false);
     }
@@ -170,13 +175,18 @@ export const api = {
       body: JSON.stringify({ contentType, sizeBytes: blob.size }),
     });
 
-    // Extrae la ruta relativa (/api/media/upload/...) para pasar por el proxy de Vite
-    const uploadPath = new URL(presign.data.uploadUrl).pathname;
-    const putRes = await fetch(uploadPath, {
+    const parsedUrl = new URL(presign.data.uploadUrl);
+    const isLocalBackendUpload = parsedUrl.pathname.startsWith('/api/media/');
+    const uploadTarget =
+      import.meta.env.DEV && isLocalBackendUpload
+        ? `${parsedUrl.pathname}${parsedUrl.search}`
+        : presign.data.uploadUrl;
+
+    const putRes = await fetch(uploadTarget, {
       method: 'PUT',
       headers: { 'Content-Type': contentType },
       body: blob,
-      credentials: 'include',
+      credentials: isLocalBackendUpload ? 'include' : 'omit',
     });
 
     if (!putRes.ok) {

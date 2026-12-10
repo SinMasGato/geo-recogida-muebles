@@ -58,6 +58,11 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
   activePickupModeRef.current = activePickupMode;
   const userCoordsRef = useRef<{ lat: number; lng: number } | null>(userCoords);
   userCoordsRef.current = userCoords;
+  const pickingLocationRef = useRef(pickingLocation);
+  pickingLocationRef.current = pickingLocation;
+  const zoomWarningRef = useRef(zoomWarning);
+  zoomWarningRef.current = zoomWarning;
+  const fetchSeqRef = useRef(0);
 
   const showToast = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
@@ -66,10 +71,11 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
     }, 3200);
   }, []);
 
-  const fetchVisiblePins = useCallback(async () => {
+const fetchVisiblePins = useCallback(async () => {
     const map = mapRef.current;
     if (!map) return;
 
+    const reqId = ++fetchSeqRef.current;
     const bounds = map.getBounds();
     const minLat = bounds.getSouth();
     const minLng = bounds.getWest();
@@ -95,6 +101,7 @@ export function MapView({ user, locale, onLocaleChange, onLogout }: MapViewProps
         category: activeCategoryRef.current ?? undefined,
         pickupMode: activePickupModeRef.current ?? undefined,
       });
+      if (reqId !== fetchSeqRef.current) return;
       setPins(results);
     } catch {
       // Silencioso en red inestable; el próximo movimiento o SSE lo reintenta
